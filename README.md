@@ -11,6 +11,12 @@
 > 🤖 **AI 에이전트(Codex·Claude 등)라면** 저장소를 받은 뒤 [AGENTS.md](AGENTS.md) → [CLAUDE.md](CLAUDE.md)를
 > 먼저 읽는다. 설치·제작·검증 절차와 틀리기 쉬운 엔트리 기본 사실이 거기 있다.
 
+## 영상으로 따라 하기
+
+[![무료 GPT로 엔트리 바이브코딩 하는 법](https://i.ytimg.com/vi/BsLaQeJpaKE/hqdefault.jpg)](https://www.youtube.com/watch?v=BsLaQeJpaKE)
+
+[무료 GPT로 엔트리 바이브코딩 하는 법 — YouTube에서 보기](https://www.youtube.com/watch?v=BsLaQeJpaKE)
+
 ---
 
 ## 📑 문서 구성
