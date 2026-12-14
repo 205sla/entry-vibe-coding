@@ -7,13 +7,14 @@
 - Node 22 권장, 최소 20.9(이미지 처리 라이브러리 `sharp`의 요구 버전), npm, Git, tar. 도구가 이미 있으면 유지한다. 설치한 뒤엔 새 터미널에서도 버전을 확인한다. PowerShell의 스크립트 정책에 막히면 `npm.cmd`, `npx.cmd`를 쓴다.
 - [setup](../scripts/setup.mjs)은 형제 저장소에 준비된 파일이 없으면 npm의 `@entrylabs/entry` 배포본(현재 4.0.20)을 쓴다. 엔진 빌드나 소스 수정은 필요 없다. 설치에는 npm, GitHub, CreateJS 배포 파일, `playentry.org`, `code.205.kr` 등으로의 접속과 로컬 캐시 쓰기가 필요하다. 일부 외부 파일은 예고 없이 달라질 수 있다.
 - 처음부터 재현할 때는 부모에 `entryjs`와 `MYentry`가 없는 새 폴더에 복제한다. `node_modules`, `.setup-cache`, `public/lib`를 복사하지 않는다. 시스템의 npm·브라우저 캐시 사용 여부와 실제 다운로드를 구분한다.
-- `npm run verify:setup`은 구조 검사, 편집기 부팅 한 건과 바운스 볼의 키 입력·공 이동·복제본을 확인한다. 기존 프로젝트가 있으면 새로 복제하지 말고 그 폴더를 쓴다. 업데이트로 의존성이 바뀌면 설치부터 다시 실행한다.
+- `npm run verify:setup`은 직접 의존성 및 개발 도구 버전, 구조 검사, 편집기 부팅 한 건과 바운스 볼의 키 입력·공 이동·복제본을 확인한다. 기존 프로젝트가 있으면 새로 복제하지 말고 그 폴더를 쓴다. 업데이트 직후에는 `node_modules`가 이미 있어도 설치부터 다시 실행한다.
 
 ### 어디에서 멈췄는지 확인하기
 
 | 증상 | 다음 확인 |
 |---|---|
 | `npm install` 실패 | 현재 폴더의 `package.json`, Node 버전, 저장소 연결, 쓰기 권한을 확인한다. 기존 설치를 지우거나 무조건 업데이트하지 않는다. |
+| 패키지가 `package.json`과 맞지 않음 | `npm ls --depth=0 --include=dev`로 설치 누락과 버전 불일치를 구분한다. `npm install`부터 다시 실행한다. 설치 검사는 npm이 보고하는 직접 의존성의 허용 범위를 기준으로 하며 잠금 파일 전체나 하위 의존성에 대한 감사는 별도다. |
 | `setup` 중 다운로드·해시·부팅 파일 오류 | 실패한 URL과 오류를 확인하고 해결한 뒤 `npm run setup`을 다시 실행한다. `verify editor boot files` 통과 뒤에도 브라우저 확인이 남는다. |
 | Chromium이 실행되지 않음 | `npx playwright install chromium`을 실행한 계정과 검사 계정에서 같은 브라우저 캐시를 쓰는지 확인한다. 샌드박스에서 캐시를 읽거나 브라우저를 띄울 수 없으면 해당 명령의 권한을 요청한 뒤 `npm run verify:setup`을 다시 실행한다. Linux에서 라이브러리가 부족하면 권한을 확인한 후 `npx playwright install --with-deps chromium`을 쓴다. 한글이 깨지면 한글 글꼴을 확인한다. Ubuntu CI에서는 `fonts-nanum`을 설치한다. |
 | 검사 결과 후 명령이 끝나지 않음 | 마지막으로 끝난 검사, 출력 경로와 해당 프로세스를 확인한다. 다른 작업의 서버나 Node 프로세스를 일괄 종료하지 않는다. 종료 코드를 확인한 검사만 완료로 기록한다. |

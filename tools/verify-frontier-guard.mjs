@@ -58,6 +58,7 @@ const dumpState = () => page.evaluate(() => {
         slot_level: l('sl').map(Number),
         slots, enemyCount: enemies,
         hudText: hud?.entity?.getText() || '',
+        hudVisible: hud?.entity?.visible,
         m1Vis: m1?.entity?.visible, m1Txt: m1?.entity?.getText(),
         m2Vis: m2?.entity?.visible, m2Txt: m2?.entity?.getText(),
     };
@@ -100,6 +101,12 @@ async function clickSlotByDirection(dir) {
     }, dir);
 }
 
+// 상태 변수가 먼저 바뀌고 승패 신호를 받은 글상자는 다음 틱에 갱신될 수 있다.
+// 같은 시점에 읽은 상태와 실제로 보이는 문구가 모두 맞아야 종료다.
+const showsResult = s => s.hudVisible && (
+    (s.state === 1 && s.hudText === 'YOU WIN!') ||
+    (s.state === 2 && s.hudText === 'GAME OVER')
+);
 const t = createReporter();
 const sceneIds = await page.evaluate(() => Object.fromEntries(Entry.scene.scenes_.map(scene => [scene.name, scene.id])));
 
@@ -280,7 +287,7 @@ t.ok(cannonBeamSeen, 'cannon 주황 빔 픽셀 검출 (#f97316)');
 // ── Step 9: WIN 끝까지 ──
 console.log('\n=== Step 9: WIN ===');
 const win = await waitFor(page, dumpState,
-    s => s.state === 1 || s.state === 2,
+    showsResult,
     { timeoutMs: 60_000, intervalMs: 500, label: 'game over' }
 ).catch(e => { console.error('  ' + e.message); return null; });
 console.log(`  최종: state=${win?.state}, life=${win?.life}, gold=${win?.gold}, hud="${win?.hudText}"`);
@@ -288,7 +295,7 @@ t.ok(win, '게임 종료 도달');
 t.eq(win?.state, 1, 'state == 1 (WIN)');
 t.eq(win?.done, TOTAL_ENEMIES, `enemies_done == ${TOTAL_ENEMIES}`);
 t.ok(win?.life > 0, `life > 0 (${win?.life})`);
-t.ok(win?.hudText.includes('WIN'), 'hud "YOU WIN!"');
+t.eq(win?.hudText, 'YOU WIN!', 'hud "YOU WIN!"');
 
 // ── Step 10: LOSE — life=0 강제 ──
 console.log('\n=== Step 10: LOSE — life=0 강제 ===');
@@ -300,12 +307,27 @@ await clickById('prep_done_btn');  // 즉시 시작 (타워 없이 — 적이 �
 await page.waitForTimeout(3000);
 await setVar(page, '체력', 0);
 const lose = await waitFor(page, dumpState,
-    s => s.state === 2,
+    showsResult,
     { timeoutMs: 5_000, intervalMs: 200, label: 'game lose' }
 ).catch(e => { console.error('  ' + e.message); return null; });
 console.log(`  state=${lose?.state}, hud="${lose?.hudText}"`);
 t.eq(lose?.state, 2, 'state == 2 (LOSE)');
-t.ok(lose?.hudText.includes('OVER'), 'hud "GAME OVER"');
+t.eq(lose?.hudText, 'GAME OVER', 'hud "GAME OVER"');
+
+// 준비 완료 3초 뒤에 패배시켰다. 원래 2번째 웨이브가 뜨는 시점(3×1.5초 + 4초)을 넘겨 확인한다.
+if (lose) {
+    const until = Date.now() + 7_000;
+    const samples = [lose];
+    do {
+        await page.waitForTimeout(200);
+        samples.push(await dumpState());
+    } while (Date.now() < until);
+    const observed = key => [...new Set(samples.map(sample => sample[key]))];
+    t.ok(samples.every(s => s.state === 2 && showsResult(s)), '패배 문구 유지');
+    t.eq(observed('wave'), [lose.wave], '패배 뒤 다음 웨이브 시작 안 함');
+    t.eq(observed('life'), [0], '패배 뒤 체력 유지');
+    t.eq(observed('done'), [lose.done], '패배 뒤 처리수 유지');
+}
 
 // ── 완료 ──
 console.log('\n=== 완료 ===');
