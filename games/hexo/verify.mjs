@@ -21,6 +21,7 @@ import path from 'node:path';
 import url from 'node:url';
 import { bootEditor, loadFixture } from '../../tools/lib/editor-harness.mjs';
 import {
+    resolveSceneIds,
     runFresh, waitFor, waitForVar, createReporter,
     getVar, setVar, getList, clickObject, tapKey,
 } from '../../tools/lib/verify-harness.mjs';
@@ -56,6 +57,7 @@ try {
 
 const t = createReporter();
 
+const sceneIds = await resolveSceneIds(page, ['lobby', 'game', 'waiting', 'result']);
 const sceneId = () => page.evaluate(() => Entry.scene.selectedScene && Entry.scene.selectedScene.id);
 const textOf = (id) => page.evaluate((oid) => {
     const o = Entry.container.getAllObjects().find(x => x.id === oid);
@@ -120,7 +122,7 @@ async function tapMove(code) {
 console.log('\n=== 1. 로비 ===');
 await runFresh(page);
 
-t.ok(await sceneId() === 'lobby', '시작 장면은 로비');
+t.ok(await sceneId() === sceneIds.lobby, '시작 장면은 로비');
 await waitFor(page, () => visibleOf('btnonlocked'), v => v === true,
     { timeoutMs: 4000, intervalMs: 100, label: '잠김 버튼 노출' }
 ).catch(e => console.error('  ' + e.message));
@@ -130,8 +132,7 @@ t.ok(await visibleOf('btnonline') === false, '확장이 없으면 열림 버튼�
 // ── 2. 로컬 대국 시작 ────────────────────────────────────────────
 console.log('\n=== 2. 로컬 대국 시작 ===');
 await clickObject(page, 'btnlocal');
-await waitFor(page, sceneId, v => v === 'game', { timeoutMs: 4000, label: '대국 장면 진입' })
-    .catch(e => console.error('  ' + e.message));
+await waitFor(page, sceneId, v => v === sceneIds.game, { timeoutMs: 4000, label: '대국 장면 진입' });
 await waitForVar(page, '상태', v => +v === 1, { timeoutMs: 4000, label: '대국 준비' })
     .catch(e => console.error('  ' + e.message));
 
@@ -246,19 +247,16 @@ console.log('  E 축 (-3..2, r=0):', JSON.stringify(line1));
 t.ok(line1.every(Boolean), 'E 축 6칸이 모두 노랑으로 기록됨');
 await shot('shot_4_win_e.png');
 
-await waitFor(page, sceneId, v => v === 'result', { timeoutMs: 5000, label: '결과 전환' })
-    .catch(e => console.error('  ' + e.message));
-t.ok(await sceneId() === 'result', '승부 후 결과 장면');
+await waitFor(page, sceneId, v => v === sceneIds.result, { timeoutMs: 5000, label: '결과 전환' });
+t.ok(await sceneId() === sceneIds.result, '승부 후 결과 장면');
 t.ok(String(await textOf('resulttext')).includes('노랑 승리'), '결과 문구 = 노랑 승리');
 
 // ── 6. 재시작 + r 축 6목 ─────────────────────────────────────────
 console.log('\n=== 6. 재시작 + r 축 6목 ===');
 await clickObject(page, 'btnagain');
-await waitFor(page, sceneId, v => v === 'lobby', { timeoutMs: 4000, label: '로비 복귀' })
-    .catch(e => console.error('  ' + e.message));
+await waitFor(page, sceneId, v => v === sceneIds.lobby, { timeoutMs: 4000, label: '로비 복귀' });
 await clickObject(page, 'btnlocal');
-await waitFor(page, sceneId, v => v === 'game', { timeoutMs: 4000, label: '재대국' })
-    .catch(e => console.error('  ' + e.message));
+await waitFor(page, sceneId, v => v === sceneIds.game, { timeoutMs: 4000, label: '재대국' });
 await waitFor(page, () => moves().then(m => m.length), v => v === 1,
     { timeoutMs: 4000, intervalMs: 60, label: '기록 초기화' })
     .catch(e => console.error('  ' + e.message));
@@ -269,7 +267,7 @@ t.ok(+(await getVar(page, '뷰q')) === 0 && +(await getVar(page, '뷰r')) === 0,
 
 // 회귀 가드 — 지난 판의 `$승자`/`상태` 를 물려받아 결과 장면으로 튀면 안 된다(1.3초 지연).
 await page.waitForTimeout(2200);
-t.ok(await sceneId() === 'game', '재진입 후 2.2초가 지나도 대국 장면에 머문다');
+t.ok(await sceneId() === sceneIds.game, '재진입 후 2.2초가 지나도 대국 장면에 머문다');
 
 const GAME2 = [
     [-4, -2, 2], [-4, 0, 3],      // 파랑
@@ -297,11 +295,9 @@ console.log('');
 console.log('=== 7. 온라인 경로 ===');
 
 async function backToLobby() {
-    await waitFor(page, sceneId, v => v === 'result', { timeoutMs: 6000, label: '결과 장면 대기' })
-        .catch(e => console.error('  ' + e.message));
+    await waitFor(page, sceneId, v => v === sceneIds.result, { timeoutMs: 6000, label: '결과 장면 대기' });
     await clickObject(page, 'btnagain');
-    await waitFor(page, sceneId, v => v === 'lobby', { timeoutMs: 4000, label: '로비 복귀' })
-        .catch(e => console.error('  ' + e.message));
+    await waitFor(page, sceneId, v => v === sceneIds.lobby, { timeoutMs: 4000, label: '로비 복귀' });
 }
 await backToLobby();
 
@@ -313,23 +309,19 @@ t.ok(await visibleOf('btnonline') === true, '$확장프로그램 ≠ 0 이면 �
 
 // 취소 = 무한 대기 탈출구
 await clickObject(page, 'btnonline');
-await waitFor(page, sceneId, v => v === 'waiting', { timeoutMs: 4000, label: '대기 장면' })
-    .catch(e => console.error('  ' + e.message));
-t.ok(await sceneId() === 'waiting', '[온라인 플레이] → 대기 장면');
+await waitFor(page, sceneId, v => v === sceneIds.waiting, { timeoutMs: 4000, label: '대기 장면' });
+t.ok(await sceneId() === sceneIds.waiting, '[온라인 플레이] → 대기 장면');
 await clickObject(page, 'btncancel');
-await waitFor(page, sceneId, v => v === 'lobby', { timeoutMs: 4000, label: '취소' })
-    .catch(e => console.error('  ' + e.message));
-t.ok(await sceneId() === 'lobby', '취소하면 로비로 돌아온다');
+await waitFor(page, sceneId, v => v === sceneIds.lobby, { timeoutMs: 4000, label: '취소' });
+t.ok(await sceneId() === sceneIds.lobby, '취소하면 로비로 돌아온다');
 
 // 후공(슬롯 2) — 판을 세우지 않고 상대가 세운 판을 받아 그린다
 await setVar(page, '$유저번호', 0);
 await setList('$수', []);
 await clickObject(page, 'btnonline');
-await waitFor(page, sceneId, v => v === 'waiting', { timeoutMs: 4000, label: '대기' })
-    .catch(e => console.error('  ' + e.message));
+await waitFor(page, sceneId, v => v === sceneIds.waiting, { timeoutMs: 4000, label: '대기' });
 await setVar(page, '$유저번호', 2);
-await waitFor(page, sceneId, v => v === 'game', { timeoutMs: 4000, label: '슬롯2 → 대국' })
-    .catch(e => console.error('  ' + e.message));
+await waitFor(page, sceneId, v => v === sceneIds.game, { timeoutMs: 4000, label: '슬롯2 → 대국' });
 t.ok(+(await getVar(page, '내슬롯')) === 2, '$유저번호 2 → 내슬롯 2 (후공)');
 
 await page.waitForTimeout(700);
@@ -363,9 +355,8 @@ await setVar(page, '$승자', 1);
 await waitForVar(page, '상태', v => +v === 2, { timeoutMs: 3000, label: '패자 입력 잠금' })
     .catch(e => console.error('  ' + e.message));
 t.ok(+(await getVar(page, '상태')) === 2, '상대가 이기면 내 쪽 입력도 잠긴다');
-await waitFor(page, sceneId, v => v === 'result', { timeoutMs: 6000, label: '패자 결과 전환' })
-    .catch(e => console.error('  ' + e.message));
-t.ok(await sceneId() === 'result', '상대가 이겨도 결과 장면으로 넘어간다');
+await waitFor(page, sceneId, v => v === sceneIds.result, { timeoutMs: 6000, label: '패자 결과 전환' });
+t.ok(await sceneId() === sceneIds.result, '상대가 이겨도 결과 장면으로 넘어간다');
 const lostLabel = await waitFor(page, () => textOf('resulttext'),
     v => typeof v === 'string' && v.trim().length > 1,
     { timeoutMs: 3000, intervalMs: 80, label: '패배 문구' }).catch(() => '');
@@ -379,11 +370,9 @@ await setVar(page, '$확장프로그램', 1);
 await setVar(page, '$유저번호', 0);
 await setList('$수', []);
 await clickObject(page, 'btnonline');
-await waitFor(page, sceneId, v => v === 'waiting', { timeoutMs: 4000, label: '대기' })
-    .catch(e => console.error('  ' + e.message));
+await waitFor(page, sceneId, v => v === sceneIds.waiting, { timeoutMs: 4000, label: '대기' });
 await setVar(page, '$유저번호', 2);
-await waitFor(page, sceneId, v => v === 'game', { timeoutMs: 4000, label: '대국' })
-    .catch(e => console.error('  ' + e.message));
+await waitFor(page, sceneId, v => v === sceneIds.game, { timeoutMs: 4000, label: '대국' });
 await setList('$수', [encode(0, 0, 1)]);
 await waitForVar(page, '상태', v => +v === 1, { timeoutMs: 4000, label: '시작' })
     .catch(e => console.error('  ' + e.message));

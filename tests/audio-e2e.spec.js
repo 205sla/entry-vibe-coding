@@ -5,7 +5,6 @@ const path=require('node:path');
 const crypto=require('node:crypto');
 const zlib=require('node:zlib');
 const {forEachTarEntry}=require('../server.js');
-const fixture=path.join(__dirname,'../games/audio-check/audio-check_003.ent');
 const audioHashes=file=>{
  const hashes=[];
  forEachTarEntry(zlib.gunzipSync(fs.readFileSync(file)),entry=>{
@@ -14,7 +13,7 @@ const audioHashes=file=>{
  return hashes.sort();
 };
 
-test('WAV and MP3 native blocks emit audio; mute is silent; export preserves both sounds',async({page},testInfo)=>{
+async function checkAudioExport(page,testInfo,fixture){
  const throttle=Number(process.env.VERIFY_CPU_THROTTLE);
  if(throttle>1){
   const cdp=await page.context().newCDPSession(page);
@@ -48,7 +47,15 @@ test('WAV and MP3 native blocks emit audio; mute is silent; export preserves bot
  assertAudioFixture(roundTrip);
  expect(errors).toEqual([]);
  await testInfo.attach('audio-output',{body:JSON.stringify({first,roundTrip},null,2),contentType:'application/json'});
-});
+}
+
+// Exercise both the historical diagnostic and the marked copy of the same project.
+for (const version of ['003', '004']) {
+ test('WAV and MP3 native blocks emit audio; mute is silent; export preserves both sounds ' + version,async({page},testInfo)=>{
+  const fixture=path.join(__dirname,'../games/audio-check/audio-check_'+version+'.ent');
+  await checkAudioExport(page,testInfo,fixture);
+ });
+}
 
 for(const [file,symbol,wrongVersion] of [
  ['soundjs-0.6.0.min.js','SoundJS','1.0.0'],

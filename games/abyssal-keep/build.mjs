@@ -36,6 +36,6 @@ for(const [name,duration] of Object.entries(durations)){
 const existing=fs.readdirSync(dir).filter(n=>/^abyssal-keep_\d+\.ent$/.test(n));
 const version=1+Math.max(0,...existing.map(n=>+n.match(/_(\d+)/)[1]));
 const outfile=path.join(dir,`abyssal-keep_${String(version).padStart(3,'0')}.ent`);
-const result=spawnSync(process.execPath,['tools/make-ent.mjs',path.join(dir,'spec.mjs'),'--out',outfile],{cwd:path.resolve(dir,'../..'),stdio:'inherit'});
+const result=spawnSync(process.execPath,['tools/make-ent.mjs',path.join(dir,'spec.mjs'),outfile],{cwd:path.resolve(dir,'../..'),stdio:'inherit'});
 if(result.status!==0)process.exit(result.status||1);
 console.log(outfile);

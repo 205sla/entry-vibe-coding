@@ -9,6 +9,10 @@
 
     const statusEl = document.getElementById('status');
     let loadedSession = null;
+    let loading = false;
+    function releaseSession(id) {
+        if (id) fetch('/api/ent-session/' + encodeURIComponent(id), { method: 'DELETE' }).catch(() => {});
+    }
     async function responseError(res) {
         const body = await res.json().catch(() => ({}));
         return new Error(body.error || 'HTTP ' + res.status);
@@ -69,7 +73,8 @@
     // entrybot's thumbnail alongside a blank/gray box for the new object.
     // MYentry/public/js/editor.js:345 uses the same clearProject() gate.
     async function loadEntFile(file) {
-        if (!file) return;
+        if (!file || loading) return;
+        loading = true;
         setStatus('불러오는 중…');
         try {
             const fd = new FormData();
@@ -80,23 +85,31 @@
             if (!project || !Array.isArray(project.objects)) {
                 throw new Error('invalid project JSON');
             }
-            if (typeof Entry.clearProject === 'function') Entry.clearProject();
-            await Entry.loadProject(project);
+            // Never reuse the previous file's session if the new load fails
+            // after clearProject. It also identifies the source of saved scenes.
             const previousSession = loadedSession;
-            loadedSession = project.__sid;
-            if (previousSession && previousSession !== loadedSession) {
-                fetch('/api/ent-session/' + encodeURIComponent(previousSession), { method: 'DELETE' }).catch(() => {});
+            loadedSession = null;
+            try {
+                if (typeof Entry.clearProject === 'function') Entry.clearProject();
+                await Entry.loadProject(project);
+                loadedSession = project.__sid;
+            } finally {
+                releaseSession(previousSession);
+                if (!loadedSession) releaseSession(project.__sid);
             }
             setStatus('불러오기 완료 · ' + (file.name || ''));
         } catch (e) {
             console.error('[editor] load failed', e);
             setStatus('불러오기 실패: ' + e.message);
             alert('불러오기 실패: ' + e.message);
+        } finally {
+            loading = false;
         }
     }
 
     // Export the current Entry project to a .ent file (via /api/export).
     window.exportEnt = async function exportEnt() {
+        if (loading) return;
         if (typeof Entry === 'undefined' || !Entry.exportProject) {
             alert('엔트리가 아직 준비되지 않았습니다.');
             return;
@@ -119,7 +132,8 @@
             document.body.appendChild(a);
             a.click();
             setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-            setStatus('저장 완료');
+            const missing = Number(res.headers.get('X-Missing-Scene-Targets'));
+            setStatus(missing ? `저장 완료 · 이동 블록 ${missing}개의 대상 장면을 다시 선택해 주세요.` : '저장 완료');
         } catch (e) {
             console.error('[editor] export failed', e);
             setStatus('저장 실패: ' + e.message);

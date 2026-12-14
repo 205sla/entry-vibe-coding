@@ -9,7 +9,7 @@
 
 | 항목 | 내용 |
 | --- | --- |
-| 대상 | [sunset-drive_002.ent](../games/sunset-drive/sunset-drive_002.ent) · 1,935,698 bytes · SHA-256 `6ac52ee2d22d25526983479a25a6692b1be88cb511e4a2c75f78405d102954f2` |
+| 제작 당시 파일 | [sunset-drive_002.ent](../games/sunset-drive/sunset-drive_002.ent)의 [장면 id 변환](02-project-json.md#scene) 전 버전 · 1,935,698 bytes · SHA-256 `6ac52ee2d22d25526983479a25a6692b1be88cb511e4a2c75f78405d102954f2` |
 | 구조 | 오브젝트 13, 함수 11, 리스트 26(항목 6,506), 변수 57, 블록 3,031, 그림 98, 소리 8(MP3) |
 | 실행 환경 | 이 저장소의 npm `@entrylabs/entry` 4.0.20 prebuilt + 로컬 호스트, 헤드리스 Chromium |
 | 기능 검사 | [verification.json](../games/sunset-drive/verification.json) 66/66 (boot 11, controls 16, audio 15, race 17, roundtrip 7) |

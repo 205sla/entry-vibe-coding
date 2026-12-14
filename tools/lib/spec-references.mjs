@@ -1,6 +1,7 @@
 // Semantic validation before normalization can pad/drop params or invent IDs.
 import fs from 'node:fs';
 import path from 'node:path';
+import { findScene } from '../../lib/project-data.js';
 
 export function checkSpecReferences(input, registry, publicDir) {
     const issues = [];
@@ -34,7 +35,7 @@ export function checkSpecReferences(input, registry, publicDir) {
     const vars = records([...spec.variables, ...spec.lists], 'variables/lists');
     const lists = new Map([...vars].filter(([id]) => spec.lists.some(item => item.id === id) || vars.get(id).variableType === 'list'));
     const scalars = new Map([...vars].filter(([id]) => !lists.has(id)));
-    const scenes = records(spec.scenes, 'scenes');
+    records(spec.scenes, 'scenes');
     const messages = records(spec.messages, 'messages');
     const functions = records(spec.functions, 'functions');
     const literal = value => {
@@ -86,7 +87,7 @@ export function checkSpecReferences(input, registry, publicDir) {
     };
     spec.objects = spec.objects.map((object, index) => {
         const where = 'objects[' + index + ']';
-        if (object.scene != null && !scenes.has(object.scene) && !spec.scenes.some(scene => scene.name === object.scene)) error(where + '.scene', 'unknown scene reference: ' + object.scene);
+        if (object.scene != null && !findScene(spec.scenes, object.scene, true)) error(where + '.scene', 'unknown scene reference: ' + object.scene);
         if ((object.objectType || 'sprite') === 'sprite' && !(object.pictures?.length)) {
             asset({ path: path.join(publicDir, 'images', 'blank', 'placeholder.svg') }, where + '.pictures(default)', true);
         }
@@ -109,7 +110,13 @@ export function checkSpecReferences(input, registry, publicDir) {
         const metadata = registry[node.type];
         for (const [index, slot] of (metadata?.params || []).entries()) {
             if (!slot) continue;
-            const target = { variables: scalars, lists, messages, scenes }[slot.menu];
+            if (slot.menu === 'scenes') {
+                const value = node.params?.[index];
+                if (!findScene(spec.scenes, value)) error(where + '.params[' + index + ']',
+                    'unknown scenes reference: ' + JSON.stringify(value) + ' 장면 이동에는 선언한 장면 id를 넣으세요.');
+                continue;
+            }
+            const target = { variables: scalars, lists, messages }[slot.menu];
             if (target && node.params?.[index] != null) ref(node.params[index], target, where + '.params[' + index + ']', slot.menu);
         }
         if (['get_func_variable', 'set_func_variable'].includes(node.type)) {

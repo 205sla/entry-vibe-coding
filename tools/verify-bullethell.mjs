@@ -11,6 +11,7 @@
 
 import path from 'node:path';
 import url from 'node:url';
+import { resolveSceneIds } from './lib/verify-harness.mjs';
 import { bootEditor, loadFixture } from './lib/editor-harness.mjs';
 
 const __dirname = path.dirname(url.fileURLToPath(import.meta.url));
@@ -33,6 +34,8 @@ try {
     await browser.close();
     process.exit(3);
 }
+
+const sceneIds = await resolveSceneIds(page, ['menu', 'play', 'result']);
 
 async function currentScene() {
     return page.evaluate(() => ({
@@ -79,7 +82,7 @@ console.log('\n=== Step 1: 로드 직후 menu 장면 ===');
 let s = await currentScene();
 console.log('  scene:', s.id, '|', s.name);
 console.log('  objects:', s.objectsInScene);
-log(s.id === 'menu', "현재 장면 'menu' 이다");
+log(s.id === sceneIds.menu, "현재 장면 'menu' 이다");
 log(s.objectsInScene.includes('start_btn'), 'start_btn 이 menu 장면에 있다');
 
 console.log('\n=== Step 2: toggleRun 후 start_btn 클릭 → play ===');
@@ -90,7 +93,7 @@ await page.waitForTimeout(1200);
 
 s = await currentScene();
 console.log('  scene:', s.id, '|', s.name);
-log(s.id === 'play', "start_btn 클릭 후 'play' 장면으로 전환");
+log(s.id === sceneIds.play, "start_btn 클릭 후 'play' 장면으로 전환");
 log(s.objectsInScene.includes('player'), 'player 가 play 장면에 있다');
 log(s.objectsInScene.includes('bullet'), 'bullet 이 play 장면에 있다');
 
@@ -106,7 +109,7 @@ await page.waitForTimeout(800);  // player의 check 스레드가 scene 전환하
 
 s = await currentScene();
 console.log('  scene:', s.id, '|', s.name);
-log(s.id === 'result', 'hp=0 이후 result 장면으로 자동 전환');
+log(s.id === sceneIds.result, 'hp=0 이후 result 장면으로 자동 전환');
 log(s.objectsInScene.includes('restart_btn'), 'restart_btn 이 result 장면에 있다');
 
 const survive = await getSurvive();
@@ -119,7 +122,7 @@ await page.waitForTimeout(1000);
 
 s = await currentScene();
 console.log('  scene:', s.id, '|', s.name);
-log(s.id === 'menu', "restart_btn 클릭 후 'menu' 장면으로 복귀");
+log(s.id === sceneIds.menu, "restart_btn 클릭 후 'menu' 장면으로 복귀");
 
 console.log('\n=== 종합 ===');
 console.log(`pageErrors: ${errs.length}`);

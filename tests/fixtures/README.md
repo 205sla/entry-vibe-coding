@@ -38,7 +38,7 @@
 | **프론티어 가드 Phase 3.2 — 디펜스 게임 종합 reference (12 패턴, 7 단계 진화)** | [`spec-frontier-guard.mjs`](spec-frontier-guard.mjs) | ✓ | 다중 scene + 빌드 슬롯 + 골드 + 업그레이드 + 준비 단계 + brush 공격 빔 + 데미지 플래시 + multi-type 적 + splash AOE + direction-as-id + manager-as-spawner + filled-circle 클릭 가능 슬롯. 새 게임 시작 시 reference 로 활용 가능. 자세한 작업 history: [knowledge/CHANGELOG.md §디펜스 게임 회고](../../knowledge/CHANGELOG.md) |
 | **꼬리 재귀로 60fps 틱 우회 + per-frame budget** | [`recursion`](spec-recursion.json) | | |
 | **재귀로 매 프레임 그래픽 (원 + 방향키 이동)** | [`circle-recursive`](spec-circle-recursive.json) | | |
-| **임의 scene id 회귀 가드** | [`scene-custom-id`](spec-scene-custom-id.json) | | |
+| **임의 scene id 회귀 가드** | [`scene-custom-id`](spec-scene-custom-id.json) | | `scene-custom-id.ent`는 `zzzz`를 그대로 읽는 검사에 쓴다. [새 생성기](../../knowledge/02-project-json.md#scene)의 결과는 별도 파일에 저장한다. |
 
 ## 외부 레퍼런스
 

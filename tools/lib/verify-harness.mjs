@@ -18,6 +18,18 @@
 //   const hp = await getVar(page, 'hp');
 //   ...
 
+import { findScene } from '../../lib/project-data.js';
+
+// Assert against the actual IDs in this archive, including older fixtures.
+export async function resolveSceneIds(page, logicalIds) {
+    const scenes = await page.evaluate(() => Entry.scene.getScenes().map(s => ({ id: s.id })));
+    return Object.fromEntries(logicalIds.map(ref => {
+        const scene = findScene(scenes, ref);
+        if (!scene) throw new Error('Unknown or ambiguous scene: ' + ref);
+        return [ref, scene.id];
+    }));
+}
+
 // ── Engine state ─────────────────────────────────────────────────
 
 // Stop the engine (if running) and wait for the variable-snapshot restore to

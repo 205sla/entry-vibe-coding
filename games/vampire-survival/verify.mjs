@@ -15,6 +15,7 @@
 
 import { bootEditor, loadFixture } from '../../tools/lib/editor-harness.mjs';
 import {
+    resolveSceneIds,
     runFresh, getVar, setVar, clickObject, holdKey,
     waitForVar, getList, createReporter,
 } from '../../tools/lib/verify-harness.mjs';
@@ -30,6 +31,7 @@ const FIXTURE = 'games/vampire-survival/vampire-survival.ent';
 
     try {
         await loadFixture(page, FIXTURE);
+        const sceneIds = await resolveSceneIds(page, ['menu', 'play', 'result']);
         await runFresh(page);
         await page.waitForTimeout(800);
 
@@ -37,14 +39,14 @@ const FIXTURE = 'games/vampire-survival/vampire-survival.ent';
         const engineState = await page.evaluate(() => Entry.engine.state);
         const sceneIdMenu = await page.evaluate(() => Entry.scene.selectedScene?.id);
         t.eq(engineState, 'run', '엔진 run 상태');
-        t.eq(sceneIdMenu, 'menu', '메뉴 씬 시작');
+        t.eq(sceneIdMenu, sceneIds.menu, '메뉴 씬 시작');
 
         // ── 1) 메뉴 화면 → 오라 클릭 → play 씬 ──
         await clickObject(page, 'menu_aura_btn');
         await page.waitForTimeout(1500);  // 씬 전환 + sceneStart 핸들러 + init
 
         const sceneAfter = await page.evaluate(() => Entry.scene.selectedScene?.id);
-        t.eq(sceneAfter, 'play', '오라 클릭 후 play 씬 진입');
+        t.eq(sceneAfter, sceneIds.play, '오라 클릭 후 play 씬 진입');
 
         // ── 2) play 씬 진입 시 변수 초기화 확인 ──
         eqLoose(await getVar(page, 'hp'),         100, 'hp 초기 = 100');
@@ -187,7 +189,7 @@ const FIXTURE = 'games/vampire-survival/vampire-survival.ent';
         await setVar(page, 'hp', 0);
         await page.waitForTimeout(1300);  // manager loop 0.1s + transition wait 0.8s
         const sceneId = await page.evaluate(() => Entry.scene.selectedScene?.id);
-        t.eq(sceneId, 'result', '패배 시 result 씬 전환');
+        t.eq(sceneId, sceneIds.result, '패배 시 result 씬 전환');
         eqLoose(await getVar(page, 'state'), 2, 'state=2 (lose)');
 
         // ── 10) result 씬에서 final_score 계산됨 + 보스 처치 보너스 +500 ──

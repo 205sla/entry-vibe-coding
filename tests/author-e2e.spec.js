@@ -241,7 +241,7 @@ test('real input can distinguish audio from mute without setting volume in the t
     const { exercise } = await import('../tools/lib/input-check.mjs');
     await page.goto('/editor.html');
     await page.evaluate(() => window.__myentryReady);
-    await loadFixture(page, 'games/audio-check/audio-check_003.ent');
+    await loadFixture(page, 'games/audio-check/audio-check_004.ent');
     const log = { events: [] };
     await exercise(page, async ({ hold, audio, expect: check }) => {
         const tone = await audio(() => hold('Digit1'));

@@ -933,14 +933,14 @@ for (let x = -239; x <= 239; x += 2) xValues.push(x);
 프로젝트를 실행(▶ / `Entry.engine.toggleRun`)하면 **첫(시작) 장면** 오브젝트의
 `when_scene_start`(장면이 시작되었을 때) 핸들러는 **발화하지 않는다**. 시작 시점엔
 `when_run_button_click`(시작하기 버튼 클릭) 만 발화. `when_scene_start` 는
-**`start_scene`/`start_scene_of` 블록으로 장면을 바꿀 때만** 발화한다.
+**`start_scene`/`start_neighbor_scene` 블록으로 장면을 바꿀 때만** 발화한다.
 
 ### 근거 (소스)
 
 - 실행 시작: `entryjs/src/class/engine.js:662` — run 진입 시
   `this.fireEvent('start')` 만 호출. `'start'` = `when_run_button_click`. `when_scene_start` 는 안 부름.
 - 장면 전환: `entryjs/src/playground/blocks/block_start.js:631`
-  `start_scene` (및 `start_scene_of` L703/L711) 가 `Entry.scene.selectScene()` 직후
+  `start_scene` (및 `start_neighbor_scene` L703/L711) 가 `Entry.scene.selectScene()` 직후
   `Entry.engine.fireEvent('when_scene_start')` 호출 — **명시적 전환만 발화원**.
 
 따라서 헤드리스(`toggleRun`)뿐 아니라 **실제 플레이어에서도** 첫 장면은 시작 시 sceneStart 를 안 받는다.

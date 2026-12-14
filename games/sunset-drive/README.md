@@ -70,7 +70,7 @@
 
 ## 검증과 범위
 
-[verification.json](verification.json)에 최종 `.ent`의 SHA-256·구조·검사 목록·측정값을 기록했습니다.
+[verification.json](verification.json)은 2026-09-23에 측정한 기록입니다. [장면 id 변환](../../knowledge/02-project-json.md#scene) 전 파일의 SHA-256과 당시의 검사 결과를 담고 있습니다.
 검증은 **키 입력(keydown/keyup)만 보내고 게임 변수는 읽기만** 합니다. 시나리오마다 새 브라우저를 씁니다.
 
 | 시나리오 | 확인한 것 |

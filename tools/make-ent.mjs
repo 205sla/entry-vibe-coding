@@ -40,7 +40,7 @@ import { checkSpecReferences } from './lib/spec-references.mjs';
 const require = createRequire(import.meta.url);
 const { makeTar } = require('../lib/tar-portable.js');
 const { createAssetBundler } = require('../lib/asset-bundler.js');
-const { finalizeGeneratedProject } = require('../lib/project-data.js');
+const { finalizeGeneratedProject, findScene, sceneLiteral } = require('../lib/project-data.js');
 
 const __dirname = path.dirname(url.fileURLToPath(import.meta.url));
 const REGISTRY_PATH = path.resolve(__dirname, 'block-registry.json');
@@ -191,6 +191,7 @@ const FIELD_SLOT_TYPES = new Set([
 //   { type: ... }            → pass through (Entry block, recursed via normalizeBlock)
 function wrapParam(v, slotShape = null) {
     if (v == null) return null;
+    if (slotShape?.menu === 'scenes') return sceneLiteral(v);
     if (typeof v === 'object' && '__field' in v) return v.__field;
     const isFieldSlot = slotShape && FIELD_SLOT_TYPES.has(slotShape.type);
     if (typeof v === 'string') {
@@ -307,6 +308,7 @@ export function validateSpec(spec) {
                     continue;
                 }
 
+                if (slot.menu === 'scenes') continue; // validated and unwrapped by sceneLiteral
                 if (FIELD_SLOT_TYPES.has(slot.type)) {
                     if (typeof val === 'object' && val.type) {
                         issues.push({ severity: 'warning', path: `${p}.params[${i}]`,
@@ -542,7 +544,7 @@ async function assemble(spec) {
         const parsedThreads = typeof o.script === 'string' ? JSON.parse(o.script) : o.script;
         const rawThreads = parsedThreads?.length ? parsedThreads : [[]];
         const script = rawThreads.map(thread => (thread || []).map(normalizeBlock));
-        const sceneId = resolveSceneId(o.scene, scenes);
+        const sceneId = o.scene == null ? scenes[0].id : findScene(scenes, o.scene, true).id;
         const obj = {
             id: o.id || shortId(),
             name: o.name || 'object',
@@ -629,15 +631,6 @@ async function assemble(spec) {
     ];
     const gz = zlib.gzipSync(makeTar(files), { memLevel: 6 });
     return { buffer: gz, project };
-}
-
-function resolveSceneId(ref, scenes) {
-    if (!ref) return scenes[0].id;
-    const byId = scenes.find(s => s.id === ref);
-    if (byId) return byId.id;
-    const byName = scenes.find(s => s.name === ref);
-    if (byName) return byName.id;
-    return scenes[0].id;
 }
 
 // Exclusive creation is the final guard even when two builds choose the

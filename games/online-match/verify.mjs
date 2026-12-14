@@ -16,6 +16,7 @@ import path from 'node:path';
 import url from 'node:url';
 import { bootEditor, loadFixture } from '../../tools/lib/editor-harness.mjs';
 import {
+    resolveSceneIds,
     runFresh, getVar, clickObject, tapKey, waitFor, waitForVar, createReporter,
 } from '../../tools/lib/verify-harness.mjs';
 
@@ -39,7 +40,7 @@ async function shot(page, name) {
 }
 
 const seeScene = (page, id, ms, label) =>
-    waitFor(page, readScene, s => s === id, { timeoutMs: ms, label }).catch(e => console.error('  ' + e.message));
+    waitFor(page, readScene, s => s === sceneIds[id], { timeoutMs: ms, label });
 
 // start → game (시작 공 클릭 → match → Q → game) + 버튼 정착 대기
 async function gotoGame(page) {
@@ -60,12 +61,13 @@ try {
     process.exit(3);
 }
 const t = createReporter();
+const sceneIds = await resolveSceneIds(page, ['start', 'match', 'game', 'mid', 'result']);
 
 // ── z-order 구조 검증 (코드 아닌 리스트 순서로) ─────────────
 // 각 장면의 오브젝트를 z 순서(앞→뒤)로 읽어, 페이더가 맨 앞이고 결과창에서
 // 다시하기 버튼이 lose_tint 보다 앞(=클릭 가능)인지 확인.
 const zorder = await page.evaluate(() => {
-    const byScene = {};
+    const byScene = Object.create(null);
     Entry.container.objects_.forEach((o) => {
         const sid = o.scene && o.scene.id;
         if (!sid) return;
@@ -77,13 +79,14 @@ for (const [sid, ids] of Object.entries(zorder)) {
     const faderId = ids.find((id) => id.endsWith('_fader'));
     t.ok(ids[0] === faderId, `[${sid}] 페이더가 맨 앞(초기값): ${ids[0]}`);
 }
-t.ok(zorder.result.indexOf('replay_btn') < zorder.result.indexOf('lose_tint'),
+const resultOrder = zorder[sceneIds.result];
+t.ok(resultOrder.includes('replay_btn') && resultOrder.indexOf('replay_btn') < resultOrder.indexOf('lose_tint'),
     '결과창: 다시하기 버튼이 lose_tint 보다 앞(클릭 가능)');
 
 // ── 공통 진입: start → game ────────────────────────────────
 await runFresh(page);
 await page.waitForTimeout(800);
-t.ok((await readScene(page)) === 'start', 'start 장면에서 시작');
+t.ok((await readScene(page)) === sceneIds.start, 'start 장면에서 시작');
 await shot(page, 'verify_1_start.png');
 await clickObject(page, 'start_ball');
 await seeScene(page, 'match', 4000, 'match');
@@ -95,18 +98,18 @@ await page.waitForTimeout(700);
 await shot(page, 'verify_3_entering.png');
 await seeScene(page, 'game', 8000, 'game');
 await page.waitForTimeout(1500);
-t.ok((await readScene(page)) === 'game', 'game 장면 진입(버튼 노출)');
+t.ok((await readScene(page)) === sceneIds.game, 'game 장면 진입(버튼 노출)');
 await shot(page, 'verify_4_game.png');
 
 // ── A) 승리: 나의 승리 ×2, 각 라운드 mid 경유 ──────────────
 await clickObject(page, 'btn_win');
 await seeScene(page, 'mid', 4000, 'mid(라운드1)');
-t.ok((await readScene(page)) === 'mid', '1라운드 승 → 중간결과 진입');
+t.ok((await readScene(page)) === sceneIds.mid, '1라운드 승 → 중간결과 진입');
 t.ok((await getVar(page, '내점수')) == 1, '중간결과: 내점수 1');
 await page.waitForTimeout(800);     // 숫자 틱 + 블럭 낙하
 await shot(page, 'verify_5_mid_round1.png');
 await seeScene(page, 'game', 7000, 'game(복귀)');
-t.ok((await readScene(page)) === 'game', '중간결과 → 게임 복귀');
+t.ok((await readScene(page)) === sceneIds.game, '중간결과 → 게임 복귀');
 await page.waitForTimeout(1500);
 
 await clickObject(page, 'btn_win');
@@ -120,7 +123,7 @@ await page.waitForTimeout(1100);
 await shot(page, 'verify_7_result_win.png');
 await clickObject(page, 'replay_btn');
 await seeScene(page, 'start', 4000, 'start(replay)');
-t.ok((await readScene(page)) === 'start', '다시 하기 → 시작 복귀');
+t.ok((await readScene(page)) === sceneIds.start, '다시 하기 → 시작 복귀');
 await page.waitForTimeout(400);
 
 // ── B) 상대 이탈 (mid 우회) ────────────────────────────────
@@ -156,7 +159,7 @@ await shot(page, 'verify_10_result_lose.png');
 // 패배 결과에서 [다시 하기] 클릭 — lose_tint 가 막지 않는지(버그 회귀 가드) → start 복귀
 await clickObject(page, 'replay_btn');
 await seeScene(page, 'start', 4000, 'start(패배 후 다시하기)');
-t.ok((await readScene(page)) === 'start', '패배 결과에서 다시하기 클릭 동작(lose_tint 가림 해소)');
+t.ok((await readScene(page)) === sceneIds.start, '패배 결과에서 다시하기 클릭 동작(lose_tint 가림 해소)');
 
 // ── 페이지 에러 0 ──────────────────────────────────────────
 t.ok(pageErrors.length === 0, `페이지 에러 없음 (got ${pageErrors.length})`);
