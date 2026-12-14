@@ -12,7 +12,7 @@ playentry.org 에서 내보낸 실제 작품 `.ent`(저장소 밖의 로컬 파�
 | 키 | 타입 | 비고 |
 |----|------|------|
 | `name` | string | 프로젝트 이름 |
-| `scenes` | array | 장면 (최소 1개, id는 4자 영숫자 아무거나. 호스트에서 `clearProject()` 선행만 보장되면 된다 — 자세한 건 [Scene 항](#scene)) |
+| `scenes` | array | 장면이 하나 이상 필요하다. 각 장면에는 서로 다른 문자열 [id](#scene)가 있다. |
 | `variables` | array | 변수·리스트·타이머·대답 공용 배열 |
 | `objects` | array | 오브젝트 |
 | `speed` | number | 초당 틱 (기본 60) |
@@ -53,12 +53,18 @@ playentry.org 에서 내보낸 실제 작품 `.ent`(저장소 밖의 로컬 파�
 
 | 필드 | 비고 |
 |------|------|
-| `id` | 4자 소문자 영숫자. 아무 값이나 가능 (make-ent는 `shortId()`로 랜덤 생성). 호스트 편집기에서 `Entry.clearProject()`를 선행하면 버전/id에 관계없이 로드됨 — [자세한 배경](07-runtime-quirks.md#entryclearproject--loadproject-전-필수) |
+| `id` | 장면마다 다른 문자열. 명세에서 생략하면 생성기가 정한다. 호스트 편집기는 다른 작품을 열기 전에 `Entry.clearProject()`로 기존 장면을 지운다. [자세한 배경](07-runtime-quirks.md#entryclearproject--loadproject-전-필수) |
 | `name` | 표시명 |
 
 `objects[*].scene`은 이 `id` 중 하나와 반드시 일치.
 
-이 저장소의 [생성기](../lib/project-data.js)는 파일을 완성할 때 장면 id에 `entry_vibe_coding_v1_`를 붙이고 이름 충돌을 피한다. 소스에는 같은 짧은 id로 장면과 참조를 작성한다. 실행 검사에서는 최종 id 또는 장면 이름을 확인한다. [아이디와 참조 보존 검사](../tests/project-data.test.js)
+명세에는 `play`처럼 짧은 id를 쓰면 된다. [생성기](../lib/project-data.js)가 파일을 완성할 때 `entry_vibe_coding_v1_205_play`로 바꾸고 오브젝트 소속과 사용자 함수 안의 이동 블록까지 연결한다. 표시명과 순서는 유지한다. `205_play`도 온전한 원래 id이므로 접두사 뒤에 그대로 남는다. 이미 완성된 id를 우선하고, 충돌하는 다른 장면에만 `_2`부터 빈 번호를 붙인다. 검증 스크립트에서 `const { play } = await resolveSceneIds(page, ['play'])`로 [현재 파일의 실제 id](../tools/lib/verify-harness.mjs)를 구할 수 있다.
+
+`_entryVibeCoding`의 `developer`는 제작 도구 개발자다. [고정된 다섯 필드](../lib/project-data.js)만 기록하며 작품의 제작자와 소유권은 그대로다. 재다운로드로 이 정보가 사라져도 장면 id가 남으면 로컬 저장 시 복원한다. 구형 id는 일반 저장에서 유지한다. 같은 편집 세션에서 새로 추가하거나 복제한 장면도 처리한다. 표시와 메타데이터가 모두 사라진 파일을 새로 열면 출처를 추측하지 않는다.
+
+편집하다 이동 대상 장면을 지우면 블록에는 이전 id가 남을 수 있다. 로컬 편집기는 미완성 작품도 저장하며 다시 연결할 블록 수를 알려 준다. 해당 블록에서 이동할 장면을 선택하고 다시 저장한다. 생성과 일괄 변환은 대상이 없으면 오류로 멈춘다.
+
+기존 작품의 변환은 `node tools/migrate-scenes.mjs --dry-run`으로 대응표를 확인하고 `--write`로 적용한다. 파일 경로를 생략하면 Git 추적 파일을 조사한다. [변환 도구](../tools/migrate-scenes.mjs)는 하네스 표시나 검토한 [원본 SHA-256](../tools/lib/legacy-archives.json)이 있는 파일만 다루며 참조와 자산을 대조한다. `--json`으로 파일별 결과와 해시를 볼 수 있다.
 
 > **참고**: Entry 내장 `Entry.loadProject()` (no args) starter는 scene id를
 > `"7dwq"`로 하드코딩 ([`entryjs/src/class/project.js:82`](https://github.com/entrylabs/entryjs/blob/53e121523760f15961cd14ab7cb93563a79eaab3/src/class/project.js#L82)).

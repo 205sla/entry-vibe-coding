@@ -9,7 +9,7 @@ import {exerciseAudioFixture,assertAudioFixture} from '../../tools/lib/audio-har
 const output=runtimeDirectory('audio-check');
 const dir=path.dirname(fileURLToPath(import.meta.url));
 const args=process.argv.slice(2),out=args.find(a=>a.startsWith('--out='))?.slice(6)||path.join(output,'verification.json');
-const file=path.join(dir,'audio-check_003.ent');
+const file=path.join(dir,'audio-check_004.ent');
 const report={date:new Date().toISOString(),file:path.basename(file),sha256:crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'),pageErrors:[]};
 const browser=await chromium.launch(fs.existsSync(chromium.executablePath())?{}:{channel:'chrome'});
 try{

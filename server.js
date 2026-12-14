@@ -19,7 +19,7 @@ const {
 } = require('./lib/tar-portable.js');
 // Asset bundling (image rasterize + thumb + tar layout) is shared with make-ent.
 const { createAssetBundler } = require('./lib/asset-bundler.js');
-const { restoreBuildMetadata } = require('./lib/project-data.js');
+const { isGeneratedProject, restoreBuildMetadata } = require('./lib/project-data.js');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -35,6 +35,22 @@ app.use(express.static(path.join(__dirname, 'public'), {
 
 const { createSessionStore } = require('./lib/ent-session-store.js');
 const sessions = createSessionStore();
+
+// Entry.exportProject omits document fields that the block editor cannot edit.
+// Retain only existing values from this file, outside the generator metadata.
+function sourceInfo(project) {
+    const fields = {};
+    for (const key of ['name', 'category', 'isPracticalCourse', 'parent', 'copyright', 'license',
+        'author', 'authorId', 'creator', 'creatorId', 'owner', 'ownerId', 'user', 'userId']) {
+        if (Object.hasOwn(project, key)) fields[key] = project[key];
+    }
+    const generated = isGeneratedProject(project);
+    if (!generated && Object.hasOwn(project, '_entryVibeCoding')) {
+        fields._entryVibeCoding = project._entryVibeCoding;
+    }
+    return { fields, generated };
+}
+
 setInterval(() => sessions.gc(), 5 * 60 * 1000).unref();
 process.once('exit', () => sessions.close());
 
@@ -121,7 +137,7 @@ app.post('/api/load', upload.single('ent'), (req, res) => {
             });
         });
 
-        sessions.set(sid, tarBuf);
+        sessions.set(sid, tarBuf, sourceInfo(project));
         project.__sid = sid;
         res.json(project);
     } catch (e) {
@@ -194,6 +210,20 @@ app.post('/api/export', express.json({ limit: '25mb' }), async (req, res) => {
         const sid = project.__sid;
         if ('__sid' in project) delete project.__sid;
 
+        // Entry.exportProject omits custom metadata and newly added scenes
+        // have fresh IDs. Only the active file's session supplies provenance.
+        const source = sid ? sessions.get(sid)?.source : null;
+        for (const [key, value] of Object.entries(source?.fields || {})) {
+            if (!Object.hasOwn(project, key)) project[key] = value;
+        }
+        try {
+            const diagnostics = {};
+            restoreBuildMetadata(project, source?.generated, diagnostics);
+            if (diagnostics.missingTargets) res.setHeader('X-Missing-Scene-Targets', diagnostics.missingTargets);
+        } catch (error) {
+            return res.status(422).json({ error: error.message });
+        }
+
         // Shared bundler: handles dirs1/dirs2/dirs3 accumulation, SVG→PNG,
         // 96px thumb, and dedup via cacheKey. See lib/asset-bundler.js.
         const bundler = createAssetBundler();
@@ -242,7 +272,6 @@ app.post('/api/export', express.json({ limit: '25mb' }), async (req, res) => {
             }
         }
 
-        restoreBuildMetadata(project);
         const projectJson = {
             name: 'temp/project.json',
             data: Buffer.from(JSON.stringify(project), 'utf8'),

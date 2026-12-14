@@ -82,7 +82,7 @@ EntryJS 엔진 소스·dist는 수정하지 않는다. 다른 CreateJS 구성요
 
 ## 재사용할 최소 테스트 작품
 
-[소리 검증실 `_003.ent`](../games/audio-check/audio-check_003.ent)는 외부 URL 없이
+[소리 검증실 `_003.ent`](../games/audio-check/audio-check_003.ent)는 오류 비교용으로 보존한다. [현재 예제 `_004.ent`](../games/audio-check/audio-check_004.ent)도 같은 소리와 블록을 사용한다. 두 파일은 외부 URL 없이
 직접 합성한 1.6초 네 음을 PCM16 mono 22,050 Hz WAV와 MP3로 포함한다.
 참고로 받은 음악 작품의 음원은 복사하지 않았다.
 
@@ -107,7 +107,7 @@ node tools/verify-audio-offline.mjs --entry-exe="C:/Entry/Entry.exe"
 # 음원을 다시 합성할 때만 ffmpeg 필요. 기존 .ent 실행·검증에는 필요 없음
 node games/audio-check/generate-audio.mjs
 # 수정본은 기존 번호를 덮어쓰지 않고 새 번호로 생성
-node tools/make-ent.mjs games/audio-check/spec.mjs games/audio-check/audio-check_004.ent
+node tools/make-ent.mjs games/audio-check/spec.mjs --next
 ```
 
 오프라인 앱의 Electron은 로컬 웹 검사에 설치한 Chromium과 버전이 다르다. 데스크톱 2.1.35에서 Playwright 1.66은 앱 경로를 읽지 못했고 1.65는 화면 요소를 확인할 때 오류가 났다. [공식 앱 검사 도구](../tools/verify-audio-offline.mjs)는 이 앱에서 확인한 `playwright-core` 1.63.0을 `playwright-entry-desktop`이라는 이름으로 가져온다. 별도 브라우저를 내려받을 필요는 없다. 버전을 바꿀 때는 설치된 앱으로 이 검사까지 다시 실행한다.

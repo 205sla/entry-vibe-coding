@@ -9,6 +9,7 @@ import path from 'node:path';
 import url from 'node:url';
 import { bootEditor, loadFixture } from '../../tools/lib/editor-harness.mjs';
 import {
+    resolveSceneIds,
     runFresh, getVar, clickObject, tapKey, waitFor, createReporter,
 } from '../../tools/lib/verify-harness.mjs';
 
@@ -34,7 +35,7 @@ async function shot(page, name) {
     console.log('  📸', name);
 }
 const seeScene = (page, id, ms, label) =>
-    waitFor(page, readScene, s => s === id, { timeoutMs: ms, label }).catch(e => console.error('  ' + e.message));
+    waitFor(page, readScene, s => s === sceneIds[id], { timeoutMs: ms, label });
 
 const { browser, page, pageErrors } = await bootEditor({ viewport: { width: 1200, height: 820 } });
 try {
@@ -45,10 +46,11 @@ try {
     process.exit(3);
 }
 const t = createReporter();
+const sceneIds = await resolveSceneIds(page, ['start', 'match', 'game', 'mid', 'result']);
 
 // z-order 구조 검증 — 페이더 맨 앞(코드 없이 리스트 순서) + 결과창 다시하기가 lose_tint 보다 앞.
 const zorder = await page.evaluate(() => {
-    const byScene = {};
+    const byScene = Object.create(null);
     Entry.container.objects_.forEach((o) => {
         const sid = o.scene && o.scene.id;
         if (sid) (byScene[sid] = byScene[sid] || []).push(o.id);
@@ -58,12 +60,13 @@ const zorder = await page.evaluate(() => {
 for (const [sid, ids] of Object.entries(zorder)) {
     t.ok(ids[0] === ids.find((id) => id.endsWith('_fader')), `[${sid}] 페이더 맨 앞(초기값)`);
 }
-t.ok(zorder.result.indexOf('replay_btn') < zorder.result.indexOf('lose_tint'),
+const resultOrder = zorder[sceneIds.result];
+t.ok(resultOrder.includes('replay_btn') && resultOrder.indexOf('replay_btn') < resultOrder.indexOf('lose_tint'),
     '결과창: 다시하기가 lose_tint 보다 앞(클릭 가능)');
 
 await runFresh(page);
 await page.waitForTimeout(900);
-t.ok((await readScene(page)) === 'start', 'start 장면에서 시작');
+t.ok((await readScene(page)) === sceneIds.start, 'start 장면에서 시작');
 await shot(page, 'casual_1_start.png');
 
 // 시작 공 클릭 → start→match 전환 와이프를 연속 프레임으로 포착
@@ -74,20 +77,20 @@ for (let i = 0; i < 9; i++) {
     await page.waitForTimeout(70);
 }
 await seeScene(page, 'match', 4000, 'match');
-t.ok((await readScene(page)) === 'match', 'match 장면 진입(전환 동작)');
+t.ok((await readScene(page)) === sceneIds.match, 'match 장면 진입(전환 동작)');
 
 // Q → game
 await page.waitForTimeout(600);
 await tapKey(page, 'Q');
 await seeScene(page, 'game', 8000, 'game');
 await page.waitForTimeout(1500);
-t.ok((await readScene(page)) === 'game', 'game 장면 진입');
+t.ok((await readScene(page)) === sceneIds.game, 'game 장면 진입');
 await shot(page, 'casual_2_game.png');
 
 // 한 라운드 승 → mid → game 복귀 → 승 → result
 await clickObject(page, 'btn_win');
 await seeScene(page, 'mid', 4000, 'mid');
-t.ok((await readScene(page)) === 'mid', '라운드 승 → 중간결과');
+t.ok((await readScene(page)) === sceneIds.mid, '라운드 승 → 중간결과');
 await shot(page, 'casual_3_mid.png');
 await seeScene(page, 'game', 7000, 'game(복귀)');
 await page.waitForTimeout(1500);

@@ -11,12 +11,12 @@
 //
 // 사전 조건: npm start.
 
-import { SCENE_PREFIX } from '../lib/project-data.js';
 import { runtimeDirectory } from './lib/check-output.mjs';
 import path from 'node:path';
 import url from 'node:url';
 import { bootEditor, loadFixture } from './lib/editor-harness.mjs';
 import {
+    resolveSceneIds,
     getVar, getList,
     clickObject, findColoredPixels,
     createReporter,
@@ -37,11 +37,12 @@ try {
 }
 
 const t = createReporter();
+const sceneIds = await resolveSceneIds(page, ['menu', 'play', 'result']);
 
 // ── Step 1: 로드 후 menu 장면 ───────────────────
 console.log('\n=== Step 1: menu 장면 ===');
 const initialScene = await page.evaluate(() => Entry.scene.selectedScene && Entry.scene.selectedScene.id);
-t.eq(initialScene, SCENE_PREFIX + 'menu', '시작 시 menu 장면');
+t.eq(initialScene, sceneIds.menu, '시작 시 menu 장면');
 
 // ── Step 2: 시작 버튼 클릭 → play, 파란 원 + 주황 배경 ──
 console.log('\n=== Step 2: start_btn 클릭 → play ===');
@@ -51,7 +52,7 @@ await clickObject(page, 'start_btn');
 await page.waitForTimeout(1500);  // bg draws + player draws
 
 const playScene = await page.evaluate(() => Entry.scene.selectedScene && Entry.scene.selectedScene.id);
-t.eq(playScene, SCENE_PREFIX + 'play', 'play 장면 활성');
+t.eq(playScene, sceneIds.play, 'play 장면 활성');
 
 // 파란 원 = 플레이어
 const bluePixels = await findColoredPixels(page, 'blue');
@@ -82,7 +83,7 @@ await page.evaluate(() => { Entry.engine.raiseMessage('hit'); });
 await page.waitForTimeout(1500);  // wait(0.5) + scene transition
 
 const afterHitScene = await page.evaluate(() => Entry.scene.selectedScene && Entry.scene.selectedScene.id);
-t.eq(afterHitScene, SCENE_PREFIX + 'result', 'hit 후 result 장면 자동 전환');
+t.eq(afterHitScene, sceneIds.result, 'hit 후 result 장면 자동 전환');
 
 const finalScore = +(await getVar(page, '최종 점수'));
 console.log(`  최종 점수: ${finalScore.toFixed(2)}s`);
@@ -116,7 +117,7 @@ await clickObject(page, 'restart_btn');
 await page.waitForTimeout(800);
 
 const finalScene = await page.evaluate(() => Entry.scene.selectedScene && Entry.scene.selectedScene.id);
-t.eq(finalScene, SCENE_PREFIX + 'menu', 'restart 후 menu 복귀');
+t.eq(finalScene, sceneIds.menu, 'restart 후 menu 복귀');
 
 // ── 종합 ─────────────────────────────
 console.log(`\npageErrors: ${pageErrors.length}`);

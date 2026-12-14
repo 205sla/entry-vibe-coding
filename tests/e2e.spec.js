@@ -1,6 +1,7 @@
 // Fixture coverage is load and binding only. Other named tests run scripts.
 const { test, expect } = require('./editor-test');
 const fs = require('node:fs');
+const { LEGACY_SCENE_PREFIX } = require('../lib/project-data.js');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const { extractTarFile } = require('../lib/tar-portable.js');
@@ -20,8 +21,9 @@ test('built projects run scene transitions and functions after repeated editor s
         functions: [fn.normal('back', [], () => [startScene('intro')])],
         objects: [
             { name: 'Intro object', scene: 'intro', script: [
-                [when.run(), startScene('play')],
+                [when.run(), startScene({ type: 'text', params: ['play'] })],
                 [when.sceneStart(), setVar('state', 1)],
+                [when.keyPressed(66), startScene('play')],
             ] },
             { name: 'Play object', scene: 'play', script: [
                 [when.sceneStart(), setVar('state', 2)],
@@ -37,17 +39,21 @@ test('built projects run scene transitions and functions after repeated editor s
     for (let pass = 0; pass < 2; pass++) {
         await page.locator('#open-ent').setInputFiles({ name: 'scene-test.ent', mimeType: 'application/gzip', buffer: payload });
         await expect(page.locator('#status')).toContainText('불러오기 완료');
-        await expect(page.locator('body')).not.toContainText('entry_vibe_coding_v1_');
+        await expect(page.locator('body')).not.toContainText(LEGACY_SCENE_PREFIX);
         await page.locator('.entryRunButtonWorkspace_w').click();
         await expect.poll(() => page.evaluate(() => ({
-            scene: Entry.scene.selectedScene.name,
+            scene: Entry.scene.selectedScene.name, id: Entry.scene.selectedScene.id,
             state: Number(Entry.variableContainer.getVariable('state').getValue()),
-        }))).toEqual({ scene: 'Play', state: 2 });
+        }))).toEqual({ scene: 'Play', id: project.scenes[1].id, state: 2 });
         await page.keyboard.press('a');
         await expect.poll(() => page.evaluate(() => ({
-            scene: Entry.scene.selectedScene.name,
+            scene: Entry.scene.selectedScene.name, id: Entry.scene.selectedScene.id,
             state: Number(Entry.variableContainer.getVariable('state').getValue()),
-        }))).toEqual({ scene: 'Intro', state: 1 });
+        }))).toEqual({ scene: 'Intro', id: project.scenes[0].id, state: 1 });
+        await page.keyboard.press('b');
+        await expect.poll(() => page.evaluate(() => [
+            Entry.scene.selectedScene.id, Number(Entry.variableContainer.getVariable('state').getValue()),
+        ])).toEqual([project.scenes[1].id, 2]);
         await page.locator('.entryStopButtonWorkspace_w').click();
         await expect.poll(() => page.evaluate(() => Entry.engine.state)).toBe('stop');
         const downloadPromise = page.waitForEvent('download');

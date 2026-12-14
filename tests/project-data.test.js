@@ -7,7 +7,11 @@ const zlib = require('node:zlib');
 const { execFileSync } = require('node:child_process');
 const { extractTarFile } = require('../lib/tar-portable.js');
 
-const metadata = { generator: 'entry-vibe-coding', method: 'vibe-coding', schemaVersion: 1 };
+const { SCENE_PREFIX, LEGACY_SCENE_PREFIX } = require('../lib/project-data.js');
+const metadata = {
+    generator: 'entry-vibe-coding', method: 'vibe-coding', developer: '205',
+    repository: 'https://github.com/205sla/entry-vibe-coding', schemaVersion: 1,
+};
 const unpack = buffer => JSON.parse(extractTarFile(zlib.gunzipSync(buffer), 'temp/project.json'));
 const sceneBlock = id => ({ type: 'start_scene', params: [id, null] });
 
@@ -36,7 +40,7 @@ test('build output contains fixed metadata and preserves scene references and un
     assert.deepEqual(unpack(buffer), JSON.parse(JSON.stringify(project)));
     assert.deepEqual(project.scenes.map(scene => scene.name), ['Intro', 'Play']);
     assert.deepEqual(project.objects.map(object => object.scene), [intro, play]);
-    assert.ok(project.scenes.every(scene => /^entry_vibe_coding_v1_.+/.test(scene.id)));
+    assert.deepEqual([intro, play], [SCENE_PREFIX + 'intro', SCENE_PREFIX + 'play']);
     const firstScript = JSON.parse(project.objects[0].script);
     assert.equal(firstScript[0][1].statements[0][0].params[0], play);
     assert.equal(JSON.parse(project.objects[1].script)[0][0].params[0], intro);
@@ -50,15 +54,15 @@ test('build output contains fixed metadata and preserves scene references and un
 
 test('generated and existing scene identifiers stay unique across repeated builds', async () => {
     const { buildProject } = await import('../tools/make-ent.mjs');
-    const ids = ['a', 'entry_vibe_coding_v1_a', 'entry_vibe_coding_v1_a_2'];
+    const ids = ['a', LEGACY_SCENE_PREFIX + 'a', LEGACY_SCENE_PREFIX + 'a_2'];
     const spec = {
         scenes: [...ids.map(id => ({ id, name: id })), { name: 'New scene' }],
         objects: ids.map(id => ({ objectType: 'textBox', scene: id, script: [[sceneBlock(id)]] })),
     };
     const { project } = await buildProject(spec);
     assert.equal(new Set(project.scenes.map(scene => scene.id)).size, 4);
-    assert.equal(project.scenes[1].id, ids[1]);
-    assert.equal(project.scenes[2].id, ids[2]);
+    assert.deepEqual(project.scenes.slice(0, 3).map(s => s.id), ['a_3', 'a', 'a_2'].map(id => SCENE_PREFIX + id));
+    assert.ok(project.scenes[3].id.startsWith(SCENE_PREFIX));
     project.objects.forEach((object, index) => {
         assert.equal(object.scene, project.scenes[index].id);
         assert.equal(JSON.parse(object.script)[0][0].params[0], object.scene);
@@ -70,9 +74,12 @@ test('generated and existing scene identifiers stay unique across repeated build
 });
 
 test('file API and both CLI input formats produce complete archives', async t => {
-    const { writeEnt } = await import('../tools/make-ent.mjs');
+    const { writeEnt, writeNextEnt } = await import('../tools/make-ent.mjs');
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'entry-build-test-'));
     const filenames = ['api.ent', 'input.json', 'input.mjs', 'json.ent', 'mjs.ent'];
+    const stem = path.basename(directory);
+    const numbered = [1, 2, 3].map(n => stem + '_00' + n + '.ent');
+    filenames.push(...numbered);
     t.after(async () => {
         for (const filename of filenames) await fs.unlink(path.join(directory, filename)).catch(error => {
             if (error.code !== 'ENOENT') throw error;
@@ -84,14 +91,16 @@ test('file API and both CLI input formats produce complete archives', async t =>
     await fs.writeFile(path.join(directory, 'input.json'), JSON.stringify(spec));
     await fs.writeFile(path.join(directory, 'input.mjs'), 'export default ' + JSON.stringify(spec));
     for (const extension of ['json', 'mjs']) {
-        execFileSync(process.execPath, [path.join(__dirname, '../tools/make-ent.mjs'),
-            path.join(directory, 'input.' + extension), path.join(directory, extension + '.ent')], { timeout: 15_000 });
+        const args = [path.join(__dirname, '../tools/make-ent.mjs'), path.join(directory, 'input.' + extension)];
+        execFileSync(process.execPath, [...args, path.join(directory, extension + '.ent')], { timeout: 15_000 });
+        execFileSync(process.execPath, [...args, '--next'], { timeout: 15_000 });
     }
-    for (const filename of ['api.ent', 'json.ent', 'mjs.ent']) {
+    assert.equal((await writeNextEnt(spec, directory)).outPath, path.join(directory, numbered[2]));
+    for (const filename of ['api.ent', 'json.ent', 'mjs.ent', ...numbered]) {
         const project = unpack(await fs.readFile(path.join(directory, filename)));
         assert.deepEqual(project._entryVibeCoding, metadata);
         assert.equal(project.objects[0].scene, project.scenes[0].id);
-        assert.match(project.scenes[0].id, /^entry_vibe_coding_v1_.+/);
+        assert.ok(project.scenes[0].id.startsWith(SCENE_PREFIX) && project.scenes[0].id.length > SCENE_PREFIX.length);
     }
 });
 

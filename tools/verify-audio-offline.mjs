@@ -13,7 +13,7 @@ import {exerciseAudioFixture,assertAudioFixture} from './lib/audio-harness.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const exe=process.argv.find(a=>a.startsWith('--entry-exe='))?.slice(12)||process.env.ENTRY_EXE;
 if(!exe||!fs.existsSync(exe))throw new Error('Pass --entry-exe=<installed Entry executable>');
-const file=path.join(root,'games/audio-check/audio-check_003.ent');
+const file=path.join(root,'games/audio-check/audio-check_004.ent');
 const output=path.join(runtimeDirectory('audio-check'),'verification-offline.json');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'entry-audio-check-'));
 const profile=path.join(temp,'userData'),appData=path.join(temp,'appData');
