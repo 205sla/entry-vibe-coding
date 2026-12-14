@@ -1,7 +1,5 @@
-// Playwright e2e — loads every fixture .ent into the live editor, checks for
-// runtime errors, toggles run/stop, and verifies no warning blocks.
-
-const { test, expect } = require('@playwright/test');
+// Fixture coverage is load and binding only. Other named tests run scripts.
+const { test, expect } = require('./editor-test');
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
@@ -134,7 +132,7 @@ test.describe('editor boots cleanly', () => {
 });
 
 for (const fname of FIXTURES) {
-    test(`fixture ${fname} loads and runs without warnings`, async ({ page }) => {
+    test(`fixture ${fname} loads without block warnings`, async ({ page }) => {
         const pageErrors = [];
         page.on('pageerror', e => pageErrors.push(e.message));
 
@@ -142,25 +140,12 @@ for (const fname of FIXTURES) {
         await page.waitForFunction(() => typeof window.Entry !== 'undefined', null, { timeout: 15_000 });
         await page.waitForTimeout(2000);
 
-        // Upload fixture via /api/load and hand JSON to Entry.loadProject
-        const absPath = path.join(FIXTURES_DIR, fname);
-        const payload = fs.readFileSync(absPath);
-        const loaded = await page.evaluate(async ({ bytes, fname }) => {
-            const u8 = new Uint8Array(bytes);
-            const blob = new Blob([u8], { type: 'application/x-gzip' });
-            const fd = new FormData();
-            fd.append('ent', blob, fname);
-            const res = await fetch('/api/load', { method: 'POST', body: fd });
-            if (!res.ok) throw new Error('/api/load HTTP ' + res.status);
-            const project = await res.json();
-            Entry.clearProject();
-            Entry.loadProject(project);
-            return {
-                objectCount: Entry.container?.objects_?.length ?? Entry.container?.objects?.length ?? 0,
-                sceneCount: Entry.scene?.scenes_?.length ?? 0,
-            };
-        }, { bytes: Array.from(payload), fname });
-
+        const { loadFixture } = await import('../tools/lib/editor-harness.mjs');
+        await loadFixture(page, path.join(FIXTURES_DIR, fname), { loadSettleMs: 0 });
+        const loaded = await page.evaluate(() => ({
+            objectCount: Entry.container.getAllObjects().length,
+            sceneCount: Entry.scene.scenes_.length,
+        }));
         expect(loaded.objectCount).toBeGreaterThan(0);
         expect(loaded.sceneCount).toBeGreaterThan(0);
 
@@ -190,28 +175,14 @@ test('round-trip export', async ({ page }) => {
     await page.waitForFunction(() => typeof window.Entry !== 'undefined', null, { timeout: 15_000 });
     await page.waitForTimeout(2000);
 
-    const bytes = fs.readFileSync(path.join(FIXTURES_DIR, fixture));
-    const result = await page.evaluate(async ({ bytes, fname }) => {
-        const blob = new Blob([new Uint8Array(bytes)], { type: 'application/x-gzip' });
-        const fd = new FormData();
-        fd.append('ent', blob, fname);
-        const load = await fetch('/api/load', { method: 'POST', body: fd });
-        const project = await load.json();
-        Entry.clearProject();
-        Entry.loadProject(project);
-        await new Promise(r => setTimeout(r, 500));
-        const exported = Entry.exportProject({});
-        const exp = await fetch('/api/export', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(exported)
-        });
-        const out = new Uint8Array(await exp.arrayBuffer());
-        // gzip magic: 0x1f 0x8b
-        return { ok: exp.ok, size: out.length, magic: [out[0], out[1]] };
-    }, { bytes: Array.from(bytes), fname: fixture });
-
-    expect(result.ok).toBe(true);
-    expect(result.size).toBeGreaterThan(200);
-    expect(result.magic).toEqual([0x1f, 0x8b]);
+    const { loadFixture } = await import('../tools/lib/editor-harness.mjs');
+    await loadFixture(page, path.join(FIXTURES_DIR, fixture));
+    const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', { name: '내 컴퓨터에 저장', exact: true }).click(),
+    ]);
+    const payload = fs.readFileSync(await download.path());
+    expect(payload.length).toBeGreaterThan(200);
+    expect([...payload.subarray(0, 2)]).toEqual([0x1f, 0x8b]);
+    expect(JSON.parse(extractTarFile(zlib.gunzipSync(payload), 'temp/project.json')).objects.length).toBeGreaterThan(0);
 });

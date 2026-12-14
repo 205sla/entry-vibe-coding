@@ -22,8 +22,6 @@ jobs:
         shell: bash
     env:
       CI: '1'
-      PORT: '3317'
-      BASE_URL: http://localhost:3317
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,11 +39,21 @@ jobs:
           npm run setup
           node scripts/setup.mjs --skip-vendor
           npx playwright install --with-deps chromium
+      - name: Install Korean fonts for rendered text tests
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -y fonts-nanum
       - name: Verify generation, links, audio and game behavior
         run: |
           export PATH="/usr/bin:$PATH"
+          set -o pipefail
           node tools/make-ent.mjs tests/fixtures/spec-bounce-ball.mjs --check
+          npm run verify:setup
           npm run verify 2>&1 | tee verification.log
+      - name: Preserve sources and recorded evidence
+        if: always()
+        run: |
+          git diff --exit-code --stat
+          test -z "$(git ls-files --others --exclude-standard -- games tests/fixtures)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -53,4 +61,3 @@ jobs:
           path: |
             verification.log
             test-results/
-            games/audio-check/verification.json

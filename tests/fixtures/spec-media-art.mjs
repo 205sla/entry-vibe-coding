@@ -17,7 +17,7 @@
 // 또한 title (textBox) 가 시 한 줄을 주기적으로 갱신.
 
 import {
-    when, repeat, if_, cmp, calc, getVar, setVar, changeVar, wait,
+    when, repeat, if_, cmp, mod, getVar, setVar, changeVar, wait,
     obj, picture,
     show, hide, addEffect, setEffect, clearEffects,
     changeSize, setSize, stretch, resetSize,
@@ -205,10 +205,10 @@ export default {
             setVar('t_mr', 0),
             repeat.inf([
                 changeVar('t_mr', 1),
-                if_(cmp(calc(getVar('t_mr'), '%', 4), '==', 0), [ changeShape('pic_idle') ]),
-                if_(cmp(calc(getVar('t_mr'), '%', 4), '==', 1), [ changeShape('pic_hello') ]),
-                if_(cmp(calc(getVar('t_mr'), '%', 4), '==', 2), [ changeShape('pic_w1') ]),
-                if_(cmp(calc(getVar('t_mr'), '%', 4), '==', 3), [ changeShape('pic_w2') ]),
+                if_(cmp(mod(getVar('t_mr'), 4), '==', 0), [ changeShape('pic_idle') ]),
+                if_(cmp(mod(getVar('t_mr'), 4), '==', 1), [ changeShape('pic_hello') ]),
+                if_(cmp(mod(getVar('t_mr'), 4), '==', 2), [ changeShape('pic_w1') ]),
+                if_(cmp(mod(getVar('t_mr'), 4), '==', 3), [ changeShape('pic_w2') ]),
                 changeSize(rand(-3, 3)),
                 wait(0.4),
             ]),
@@ -224,7 +224,7 @@ export default {
                 wait(0.05),
                 // 30 사이클마다 reset
                 changeVar('t_bl', 1),
-                if_(cmp(calc(getVar('t_bl'), '%', 30), '==', 0), [
+                if_(cmp(mod(getVar('t_bl'), 30), '==', 0), [
                     resetSize(),
                 ]),
             ]),
@@ -241,8 +241,8 @@ export default {
                 stretch('HEIGHT', -4),
                 wait(0.06),
                 // 주기마다 setSize 그리고 resetSize
-                if_(cmp(calc(getVar('t_bm'), '%', 40), '==', 0), [ setSize(150) ]),
-                if_(cmp(calc(getVar('t_bm'), '%', 40), '==', 20), [ resetSize() ]),
+                if_(cmp(mod(getVar('t_bm'), 40), '==', 0), [ setSize(150) ]),
+                if_(cmp(mod(getVar('t_bm'), 40), '==', 20), [ resetSize() ]),
             ]),
         ]),
 
@@ -256,13 +256,13 @@ export default {
                 wait(0.1),
                 changeVar('t_br', 1),
                 // 5 사이클마다 깜빡임
-                if_(cmp(calc(getVar('t_br'), '%', 10), '==', 5), [
+                if_(cmp(mod(getVar('t_br'), 10), '==', 5), [
                     hide(),
                     wait(0.15),
                     show(),
                 ]),
                 // 25 사이클마다 모든 효과 초기화
-                if_(cmp(calc(getVar('t_br'), '%', 25), '==', 0), [
+                if_(cmp(mod(getVar('t_br'), 25), '==', 0), [
                     clearEffects(),
                 ]),
             ]),

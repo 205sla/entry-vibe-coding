@@ -3,11 +3,24 @@
 엔트리(entryjs) 프로젝트 파일(`.ent`) 생성·조작에 필요한 지식. 이 저장소에서 **시행착오로 배운** 비자명한 사실 위주.
 공식 스키마 문서가 아니라 "이대로 하면 작동한다"의 실전 레퍼런스.
 
+## 처음 만들거나 기존 작품을 고칠 때
+
+[조건의 값 변환, 신호와 복제 시점, 크기 계산](07-runtime-quirks.md#값과-순서를-확인한-실행-실험)은 엔진 버전과 함께 확인한다.
+
+[짧은 작업 지침](../CLAUDE.md) · [한 파일로 만든 엽서](../examples/postcard/spec.mjs) · [실행 검사](../examples/postcard/check.mjs)
+
+| 막힌 부분 | 바로가기 |
+|---|---|
+| 두 값 이상을 더하거나 글자 잇기, 숫자처럼 생긴 문자열 | [실행 시점과 수식](04-script-and-blocks.md#두-값씩-계산하고-연결하기) |
+| 글상자 정렬·글꼴·줄바꿈 | [글상자 작성](03-objects-and-assets.md#textbox-오브젝트) |
+| 조작·점수·소리·재시작·저장본 | [작품별 입력 검사](05-host-editor.md#작품별-입력-검사) |
+| 설치 실패, 느린 기계, 전체 검사 범위 | [새 환경](17-cold-clone.md) |
+
 ## 언제 어느 문서를 볼 것인가
 
 | 상황 | 읽을 문서 | 파일 유형 |
 |------|-----------|-----------|
-| 새 환경 설치·재현 실패·공개 저장소 경계 | [17-cold-clone.md](17-cold-clone.md) | Guide · 현행 · 2026-09-30 |
+| 새 환경 설치·재현 실패·공개 저장소 경계 | [17-cold-clone.md](17-cold-clone.md) | Guide · 현행 · 2026-12-14 |
 | **소리가 안 남** / 소리 등록·디코딩·블록 출력·음소거·내보내기 왕복 / 웹 음원 404 | [15-audio-verification.md](15-audio-verification.md) | Guide · 현행 · 2026-09-17 |
 | **처음 들어왔다 · 30초 요약** | [quick-reference.md](quick-reference.md) | 진입점 |
 | 공식 typedef·API 직접 확인 / 어떤 필드가 공식인지 | [00-official-sources.md](00-official-sources.md) | Reference |
@@ -136,7 +149,7 @@
 | 클론 초기값은 **엔티티 상속**으로 (전역+`when_clone_start` 는 한 프레임 다중 생성 시 겹침) | [07 §회피 패턴 2 — 엔티티 상속](07-runtime-quirks.md#회피-패턴-2--엔티티-상속으로-넘기기-자리모양이-목적일-때) | 08 (§3.4 렌더러), lessons |
 | Entry Online 계약(빈 함수·예약 변수) · 쓰기 소유권 · 상태 기반 렌더러 · 서버 없이 검증 | [08-entry-online.md](08-entry-online.md) | 07 (개별 엔진 함정), `games/hexo` |
 | `몫`/`나머지` 는 floor 나눗셈 + 진짜 모듈로 (JS `%` 와 음수에서 다름) | [07 §몫·나머지](07-runtime-quirks.md#몫나머지-는-floor-나눗셈--진짜-모듈로--js--가-아니다) | 08 (무한 좌표), `games/hexo` |
-| 글상자 entity 를 비워두면 `font:'undefinedpx '` → **fontSize NaN** → 글자 10px | [07 §fontSize NaN](07-runtime-quirks.md#글상자-entity-를-비워두면-fontsize-가-nan--글자가-10px-로-쪼그라든다) | 03 (§textBox 체크리스트 · §Entity `font` 행), lessons |
+| 구버전의 잘못된 글꼴 진단과 [현행 글상자 기본값](03-objects-and-assets.md#글상자-작성) | [07 §fontSize NaN](07-runtime-quirks.md#글상자-entity-를-비워두면-fontsize-가-nan--글자가-10px-로-쪼그라든다) | 03 (§textBox 체크리스트 · §Entity `font` 행), lessons |
 | `lineBreak:true` 는 `height` 넘는 줄을 **그리지 않고 버린다** (CreateJS `getMeasuredWidth()` 는 줄바꿈 무시 → 높이로 재라) | [07 §lineBreak 세로 클리핑](07-runtime-quirks.md#linebreak-true-는-height-를-넘는-줄을-그리지-않고-버린다) | 03 (§textBox 체크리스트), 07 §textBox 정렬 |
 | `묻고 대답 기다리기` — 입력칸이 무대 y −71~−112 를 덮고, 말풍선은 `hide()` 로 안 사라짐 (`x:500` 으로 밀어냄) | [07 §묻기 입력칸·말풍선](07-runtime-quirks.md#묻고-대답-기다리기--입력칸이-무대-아래-71-부터를-덮고-말풍선은-hide-로-안-사라진다) | lessons |
 | 장면 재진입 시 **실행기는 쌓이지 않는다**(`resetSceneDuringRun`) — 대신 `entity.reset()` 이 좌표를 되돌림 | [07 §장면 재진입 실행기](07-runtime-quirks.md#장면을-다시-들어가도-실행기는-쌓이지-않는다--대신-entityreset-이-좌표를-되돌린다) | 07 §장면 재진입 순서(값), 04 (등장 애니메이션) |

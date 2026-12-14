@@ -1,44 +1,35 @@
-# 새 환경에서의 설치·제작·검증 계약
+# 새 환경에서 설치하고 검증하기
 
-이 저장소는 형제 저장소 없이 `.ent`를 생성하고 로컬 편집기에서 검증하는 도구다.
-저장소 링크 자체가 모든 머신의 설치 성공, 임의 게임의 완성도, 공식 웹 업로드 성공을
-보장하지는 않는다. 에이전트는 [CLAUDE.md](../CLAUDE.md)의 제작·검증 절차를 실행하고
-실제로 통과한 범위를 보고한다. 다른 에이전트의 진입점인 [AGENTS.md](../AGENTS.md)도 같은 정본을 가리킨다.
+처음 쓰는 사람은 [설치 명령](../README.md#직접-설치하기), AI 도우미는 [환경 준비와 제작 순서](../CLAUDE.md)부터 읽는다. 설치만 요청받았다면 기존 예제를 실행하고 끝낸다. 새 작품에서는 최신 파일을 따로 검사한다.
 
 ## 재현 조건
 
-- Node·npm·Git·tar가 필요하다. 2026-09-17 로컬 검증 환경은 Windows / Git Bash,
-  Node 22.17.0, npm 10.9.2다. CI(Windows·Ubuntu / Node 22)는 2026-09-30 main 에서 전 과정 초록이다(아래 현재 상태).
-- 설치 시 npm registry, GitHub, CreateJS의 raw GitHub 배포본, `playentry.org`,
-  `code.205.kr` 접속이 필요하다. 특히 일부 편집기 모듈은 마지막 호스트에만 의존한다.
-- L3·L4에는 Playwright Chromium과 해당 OS의 브라우저 실행 라이브러리가 필요하다.
-  Linux는 필요 시 `npx playwright install --with-deps chromium`을 사용한다.
-- 엔진은 `scripts/setup.mjs`의 핀(현재 4.0.20)의 prebuilt 파일을 사용한다. 형제 저장소가
-  있으면 그것을 우선하는 개발 환경과, 형제가 없는 재현 환경은 구분해서 기록한다.
-- 외부 모듈의 일부 URL은 가변이다. 이번 통과는 향후 모든 다운로드까지 보장하지 않는다.
-  실패를 엔진 빌드 요청으로 해석하지 말고 실패한 다운로드·검증 단계를 보고한다.
+- Node 22 권장, 최소 20.9(이미지 처리 라이브러리 `sharp`의 요구 버전), npm, Git, tar. 도구가 이미 있으면 유지한다. 설치한 뒤엔 새 터미널에서도 버전을 확인한다. PowerShell의 스크립트 정책에 막히면 `npm.cmd`, `npx.cmd`를 쓴다.
+- [setup](../scripts/setup.mjs)은 형제 저장소에 준비된 파일이 없으면 npm의 `@entrylabs/entry` 배포본(현재 4.0.20)을 쓴다. 엔진 빌드나 소스 수정은 필요 없다. 설치에는 npm, GitHub, CreateJS 배포 파일, `playentry.org`, `code.205.kr` 등으로의 접속과 로컬 캐시 쓰기가 필요하다. 일부 외부 파일은 예고 없이 달라질 수 있다.
+- 처음부터 재현할 때는 부모에 `entryjs`와 `MYentry`가 없는 새 폴더에 복제한다. `node_modules`, `.setup-cache`, `public/lib`를 복사하지 않는다. 시스템의 npm·브라우저 캐시 사용 여부와 실제 다운로드를 구분한다.
+- `npm run verify:setup`은 구조 검사, 편집기 부팅 한 건과 바운스 볼의 키 입력·공 이동·복제본을 확인한다. 기존 프로젝트가 있으면 새로 복제하지 말고 그 폴더를 쓴다. 업데이트로 의존성이 바뀌면 설치부터 다시 실행한다.
 
-```bash
-git clone https://github.com/205sla/entry-vibe-coding.git
-cd entry-vibe-coding
-npm install
-npm run setup
-npx playwright install chromium
-node tools/make-ent.mjs tests/fixtures/spec-bounce-ball.mjs --check
-npm run verify
-```
+### 어디에서 멈췄는지 확인하기
 
-재현 검사에는 기존 `node_modules`, `.setup-cache`, `public/lib`를 복사하지 않는다.
-사용 중인 로컬 서버를 재사용하면 다른 사본을 검증할 수 있으므로 비어 있는 전용 포트와
-그 클론에서 시작한 서버를 사용한다. `setup`의 파일 검사 OK와 실제 브라우저 부팅은 별개다.
+| 증상 | 다음 확인 |
+|---|---|
+| `npm install` 실패 | 현재 폴더의 `package.json`, Node 버전, 저장소 연결, 쓰기 권한을 확인한다. 기존 설치를 지우거나 무조건 업데이트하지 않는다. |
+| `setup` 중 다운로드·해시·부팅 파일 오류 | 실패한 URL과 오류를 확인하고 해결한 뒤 `npm run setup`을 다시 실행한다. `verify editor boot files` 통과 뒤에도 브라우저 확인이 남는다. |
+| Chromium이 실행되지 않음 | `npx playwright install chromium`을 다시 확인한다. Linux에서 라이브러리가 부족하면 권한을 확인한 후 `npx playwright install --with-deps chromium`을 쓴다. 한글이 깨지면 한글 글꼴을 확인한다. Ubuntu CI에서는 `fonts-nanum`을 설치한다. |
+| 검사 결과 후 명령이 끝나지 않음 | 마지막으로 끝난 검사, 출력 경로와 해당 프로세스를 확인한다. 다른 작업의 서버나 Node 프로세스를 일괄 종료하지 않는다. 종료 코드를 확인한 검사만 완료로 기록한다. |
+| 특정 작품만 실패 | [입력과 상태를 비교](05-host-editor.md#작품별-입력-검사)하고 해당 파일로 범위를 좁힌다. 전체 예제 재실행만으로 새 작품의 결함을 찾기 어렵다. |
 
-## 현재 상태 (2026-09-30)
+## 재발 방지 검사
 
-- main 의 [cold-clone.yml](../.github/workflows/cold-clone.yml) 이 Windows·Ubuntu(Node 22)의 새 클론에서
-  `npm ci` → `npm run setup`(재실행 포함) → Chromium 설치 → L1 → `npm run verify` 까지 통과한다.
-- 2026-09-17 기록의 알려진 L4 실패(Brick Kingdom)는 작품을 공개 저장소에서 내려 검사 목록에서 빠졌고,
-  느린 CI 러너에서 깨지던 다른 게임 검사는 [게임 시계 기준](05-host-editor.md#느린-러너에서는-시간을-게임-시계로-잰다)으로 고쳤다.
-- 아래 진단·검증 기록과 실패 기록은 **2026-09-17 회차의 역사**다. 테스트 개수 등 수치는 당시 값이다.
+- `npm run verify`는 `test:smoke`, `lint`, `verify:links`, `test:e2e`, `verify:runtime` 순으로 실행한다. 앞 단계가 실패하면 뒤 단계는 실행되지 않는다. [스크립트 목록](../package.json)과 [공개 CI](../.github/workflows/cold-clone.yml)를 기준으로 한다.
+- CI는 형제 저장소 없는 Windows·Ubuntu에서 Node 22, `npm ci`, 설치와 재실행, 브라우저 설치, 예제 정적 검사, `verify:setup`과 전체 검사를 실행한다. 원래 추적 파일이 바뀌거나 게임·예제 폴더에 새 결과가 생기면 실패한다. [실행 이력](https://github.com/205sla/entry-vibe-coding/actions/workflows/cold-clone.yml)에서 해당 커밋의 두 OS 결과를 확인한다.
+- [런타임 러너](../tools/run-all-verify.mjs)는 `node tools/run-all-verify.mjs --list`로 대상을 보여 준다. `--filter bounce-ball`처럼 경로 일부로 좁힐 수 있다. 기본 제한은 스크립트당 600초다. 별도 앱 또는 원본 자료가 필요한 검사는 제외 사유를 표시한다. 새로 쓴 `check.mjs`는 이 목록에 들어가지 않으므로 최종 작품에 직접 실행한다.
+- 결과는 `test-results/` 아래 `e2e`, `runtime`, `play-check`, `projects`에 실행별로 쌓인다. 기존 보고서는 과거 기록이다. 기본값은 독립 루프백 포트다. `BASE_URL`을 명시하면 기존 편집기를 쓸 수 있는 도구도 있으니 재현 시험에서는 이 값을 비운다.
+- 기능 검사 중에도 진행 정지와 잘못된 상태는 실패한다. 프레임 속도는 기계별 편차가 커서 수치와 목표 미달(`PERF:`)을 남긴다. 데스크톱 성능까지 판정하려면 `VERIFY_PERF=1`로 같은 검사를 실행한다. Windows PowerShell은 `$env:VERIFY_PERF='1'` 설정 후 `npm run verify:runtime`을 실행하고 원래 환경 변수로 되돌린다. 저속 재현용 `VERIFY_CPU_THROTTLE=4`는 [게임 시계 도구](../tools/lib/verify-harness.mjs)를 쓰는 시나리오와 오디오 브라우저 검사에만 적용된다. [실시간과 게임 시간](05-host-editor.md#느린-러너에서는-시간을-게임-시계로-잰다)을 구분한다.
+
+## 이전 검증 기록
+
+아래는 당시 버전에서 관찰한 해결 과정이다. 과거 검사 수와 결과는 최신 커밋의 상태와 구분한다.
 
 ## 2026-09-17 진단 검토
 
@@ -72,23 +63,6 @@ npm run verify
 
 보관용 초기 지시문(`bootstrap-prompt.txt`)은 당시 경로를 유지하고 실행 금지를 표시했다가, 2026-09-30 개인 경로가 많아 공개 저장소에서 내렸다.
 과거 지시문을 현재 명령으로 실행하지 않는다.
-
-## 재발 방지 검사
-
-- [setup.test.js](../tests/setup.test.js): 공백이 있는 절대 경로의 압축 해제·재실행,
-  HTML에 추가된 vendor·CSS 누락과 빈 파일 검출. Windows CI에서는 GNU tar를 PATH 우선으로 둔다.
-- [knowledge-links.test.js](../tests/knowledge-links.test.js): 외부 파일이 실제 존재하는 경우에도
-  경계 이탈을 검출하고 정상적인 인코딩된 내부 경로는 허용한다.
-- [audio-vendor.test.js](../tests/audio-vendor.test.js), [audio-e2e.spec.js](../tests/audio-e2e.spec.js):
-  손상된 다운로드 거부, 실제 버전 가드, WAV·MP3 출력·음소거·내보내기 왕복 확인.
-- Brick Kingdom 검사(2026-09-29 저장소에서 내림): 실제 게임 프레임과 적 슬롯을 읽어
-  키 입력만 수행한다. 앞으로 이동할 때에는 이미 뒤로 지나간 적을 표적으로 잡지 않는다.
-  검증 결과를 맞추려고 변수·리스트·엔진 함수를 덮어쓰지 않는다.
-- [전체 런타임 러너](../tools/run-all-verify.mjs): 기본 스크립트 제한 600초와 실패 반환을
-  유지하고, 스크립트별 출력(마지막 256,000자)을 `test-results/runtime/`에 저장한다.
-  콘솔에 보이는 마지막 30줄만으로 앞선 단언 실패를 놓치지 않도록 한다.
-- [cold-clone.yml](../.github/workflows/cold-clone.yml): 형제 저장소가 없는 Windows·Ubuntu에서
-  설치·재실행·L1·전체 verify를 실행한다. CI 설정 추가와 원격 CI 실행 완료는 별개다(2026-09-30 main 에서 실행·통과).
 
 ## 검증 기록
 
@@ -142,7 +116,7 @@ memory-ranking 단독 반복 3회도 통과했다. 후보와 검증 사본의 �
 장거리 봇 조작 한계가 기록돼 있었다. 호스트 설치·소리 복구와 분리하여 이 상태를 보존한다.
 통과시키기 위해 단언을 지우거나 기대값을 완화하거나 게임 변수를 정답으로 바꾸지 않았다.
 기본 600초 제한과 nonzero 종료도 유지한다. 따라서 **당시 `npm run verify`와 이 조건을
-재현하는 CI는 전체 녹색이 아니었다**(2026-09-30 현재는 초록 — 위 현재 상태). 문서화된 실패는 성공 판정의 예외가 아니다.
+재현하는 CI는 전체 녹색이 아니었다**(2026-09-30에는 통과). 문서화된 실패는 성공 판정의 예외가 아니다.
 
 후속 수정은 작품의 Phase 2 계획(경로 재생 검증)과
 연결한다. [3]·[4]의 입력·프레임 추적을 먼저 고정해 게임/봇 원인을 분리하고,

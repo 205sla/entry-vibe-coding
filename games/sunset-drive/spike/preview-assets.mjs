@@ -1,5 +1,5 @@
 // Rasterize the SVG art into one contact sheet for a quick visual check.
-import sharp from 'sharp';
+import sharp from '../../../tools/lib/sharp.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as A from '../assets.mjs';

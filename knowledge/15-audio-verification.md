@@ -16,9 +16,10 @@ Sound 필드와 번들 형식은 [03](03-objects-and-assets.md#sound)이 정본�
 | 새 테스트 작품의 공식 사이트 업로드 | 사용자가 `_003.ent`를 엔트리 웹사이트에서 직접 실행하여 **2번 MP3만 재생**, 1번 WAV 무음을 보고함. 크롬 확인은 URL 식별 실패로 중단되고, 제공받은 작품의 익명 GraphQL 조회는 권한 오류 403을 반환 | 사용자 관측을 확보. 에이전트의 요청 경로·블록 출력 및 저장 후 재접속 검증은 미완료 |
 
 수치·파일 해시·관측 범위는 [검증 근거](evidence/audio-verification-20260911.json),
-현재 테스트의 상세 결과는 [로컬](../games/audio-check/verification.json)과
+당시 테스트의 상세 결과는 [로컬](../games/audio-check/verification.json)과
 [공식 오프라인](../games/audio-check/verification-offline.json)에 있다.
-정규 E2E 29개는 별도 헤드리스 Chrome 프로세스에서, smoke 34개는 Node에서 통과했다.
+재실행 결과는 [실행별 폴더](17-cold-clone.md#재발-방지-검사)에서 확인한다.
+당시 정규 E2E 29개는 별도 헤드리스 Chrome 프로세스에서, smoke 34개는 Node에서 통과했다.
 이 환경에는 Playwright 전용 Chromium 실행 파일이 없어 E2E의 브라우저 채널만 Chrome으로 지정했다.
 새 빈 디렉터리에서 소리 vendor 다운로드·해시 검사·재실행도 통과했다.
 기존 던전 `.ent`는 수정하지 않았다. 사용자 환경에서 발생한 공식 오프라인 무음은 새 프로필에서

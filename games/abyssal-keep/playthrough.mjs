@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {boot,sense,keys,tap,screenshot,dir,latest} from './harness.mjs';
+import {boot,sense,keys,tap,screenshot,output,latest} from './harness.mjs';
 const {browser,page,errors,failed}=await boot();
 const report={file:latest(),started:new Date().toISOString(),inputsOnly:true,events:[],frames:[]};
 const start=Date.now();let lastLog=0,lastFloor=0,lastKills=-1,lastState=-1,strafe=1,lastPosition=null,stuck=0,bossShot=0;
@@ -75,7 +75,7 @@ try{
   await keys(page,desired);await page.waitForTimeout(100);
  }
  report.errors=errors;report.failed=failed;report.finished=new Date().toISOString();
- fs.writeFileSync(path.join(dir,'playthrough.json'),JSON.stringify(report,null,2));
- fs.writeFileSync(path.join(dir,`playthrough-${report.final?.seed||'incomplete'}.json`),JSON.stringify(report,null,2));
+ fs.writeFileSync(path.join(output,'playthrough.json'),JSON.stringify(report,null,2));
+ fs.writeFileSync(path.join(output,`playthrough-${report.final?.seed||'incomplete'}.json`),JSON.stringify(report,null,2));
  console.log('OUTCOME',report.outcome,'ERRORS',JSON.stringify(errors));assert.equal(report.outcome,'victory','input-only bot must complete all three floors');assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
 }finally{await keys(page,[]).catch(()=>{});await browser.close();}

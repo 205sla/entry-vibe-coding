@@ -9,6 +9,7 @@
 //
 // 사전 조건: npm start 로 http://localhost:3000 편집기 기동.
 
+import { runtimeDirectory } from './lib/check-output.mjs';
 import path from 'node:path';
 import url from 'node:url';
 import { bootEditor, loadFixture } from './lib/editor-harness.mjs';
@@ -75,7 +76,7 @@ async function sampleBar(hp) {
     await page.waitForTimeout(250);
 
     // 스크린샷 (디버깅용)
-    const shot = path.join(__dirname, `verify-healthbar-hp${hp}.png`);
+    const shot = path.join(runtimeDirectory('fixtures'), `verify-healthbar-hp${hp}.png`);
     await page.screenshot({ path: shot, clip: { x: 0, y: 0, width: 1400, height: 900 } });
 
     // Entry의 stage 캔버스에서 y=100 근처 라인 스캔

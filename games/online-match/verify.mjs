@@ -11,6 +11,7 @@
 //
 // 사전 조건: node server.js (또는 npm start) 로 http://localhost:3000 기동.
 
+import { runtimeDirectory } from '../../tools/lib/check-output.mjs';
 import path from 'node:path';
 import url from 'node:url';
 import { bootEditor, loadFixture } from '../../tools/lib/editor-harness.mjs';
@@ -18,6 +19,7 @@ import {
     runFresh, getVar, clickObject, tapKey, waitFor, waitForVar, createReporter,
 } from '../../tools/lib/verify-harness.mjs';
 
+const output = runtimeDirectory('online-match');
 const __dirname = path.dirname(url.fileURLToPath(import.meta.url));
 const FIXTURE   = path.resolve(__dirname, 'online-match_007.ent');
 
@@ -31,8 +33,8 @@ async function shot(page, name) {
         const r = el.getBoundingClientRect();
         return { x: r.x, y: r.y, width: r.width, height: r.height };
     });
-    await page.screenshot(box ? { path: path.join(__dirname, name), clip: box }
-                              : { path: path.join(__dirname, name) });
+    await page.screenshot(box ? { path: path.join(output, name), clip: box }
+                              : { path: path.join(output, name) });
     console.log('  📸', name);
 }
 

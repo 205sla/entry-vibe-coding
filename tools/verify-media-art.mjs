@@ -8,6 +8,7 @@
 //
 // 사전 조건: npm start.
 
+import { runtimeDirectory } from './lib/check-output.mjs';
 import path from 'node:path';
 import url from 'node:url';
 import { bootEditor, loadFixture } from './lib/editor-harness.mjs';
@@ -15,10 +16,7 @@ import { runFresh, createReporter } from './lib/verify-harness.mjs';
 
 const __dirname = path.dirname(url.fileURLToPath(import.meta.url));
 const FIXTURE   = path.resolve(__dirname, '..', 'tests/fixtures/media-art.ent');
-const SHOTS_DIR = path.resolve(__dirname, '..', 'tests/fixtures/media-art-shots');
-
-import fs from 'node:fs';
-fs.mkdirSync(SHOTS_DIR, { recursive: true });
+const SHOTS_DIR = runtimeDirectory('media-art');
 
 const { browser, page, pageErrors } = await bootEditor({
     viewport: { width: 1400, height: 900 },
@@ -78,6 +76,21 @@ const canvasRect = await page.evaluate(() => {
     return { x: r.x, y: r.y, width: r.width, height: r.height };
 });
 
+// Follow live entities throughout a cycle. One frame can legitimately show the
+// initial picture, brightness zero, or the visible part of a blink.
+await page.evaluate(() => {
+    const cells = Object.fromEntries(Entry.container.getAllObjects().map(o => [o.id, o.entity]));
+    const samples = { hue: [], brightness: [], next: [], select: [], visible: [], titles: [] };
+    const sample = () => {
+        samples.hue.push(cells.cell_tl.effect.hsv);
+        samples.brightness.push(cells.cell_tm.effect.brightness);
+        samples.next.push(cells.cell_ml.picture?.id);
+        samples.select.push(cells.cell_mr.picture?.id);
+        samples.visible.push(cells.cell_br.getVisible());
+        samples.titles.push(cells.title.getText());
+    };
+    window.artCycle = { samples, timer: setInterval(sample, 30) };
+});
 const TIMES = [1000, 4000, 8000];
 for (const ms of TIMES) {
     await page.waitForTimeout(ms - (TIMES.indexOf(ms) ? TIMES[TIMES.indexOf(ms) - 1] : 0));
@@ -86,56 +99,18 @@ for (const ms of TIMES) {
     console.log(`  ✓ ${ms}ms → ${file}`);
 }
 
-// ── Step 3: 셀 entity 효과 상태가 시간에 따라 변화 ──
-console.log('\n=== Step 3: cell_tl (색순환) 의 hsv 가 변화 ===');
-
-// 0초 시점
-const e0 = await page.evaluate(() => {
-    const o = Entry.container.getAllObjects().find(x => x.id === 'cell_tl');
-    return { hsv: o.entity.effect.hsv, brightness: o.entity.effect.brightness };
+const seen = await page.evaluate(() => {
+    clearInterval(window.artCycle.timer);
+    return Object.fromEntries(Object.entries(window.artCycle.samples).map(([k, v]) => [k, [...new Set(v)]]));
 });
-await page.waitForTimeout(2000);
-const e1 = await page.evaluate(() => {
-    const o = Entry.container.getAllObjects().find(x => x.id === 'cell_tl');
-    return { hsv: o.entity.effect.hsv, brightness: o.entity.effect.brightness };
-});
-
-console.log(`  hsv: ${e0.hsv} → ${e1.hsv}`);
-t.ok(e1.hsv !== e0.hsv, 'cell_tl 의 색상 효과가 누적됨 (hsv 변화)');
-
-// cell_tm 의 brightness 가 0 이 아닌 값으로 변동
-const tmBrightness = await page.evaluate(() => {
-    const o = Entry.container.getAllObjects().find(x => x.id === 'cell_tm');
-    return o.entity.effect.brightness;
-});
-console.log(`  cell_tm brightness: ${tmBrightness}`);
-t.ok(Math.abs(tmBrightness) >= 0, 'cell_tm 의 brightness 효과 적용');
-
-// cell_ml 의 현재 picture (entity.picture) 가 초기와 다름.
-// 주의: Object.selectedPictureId / .selectedPicture 는 spec 의 초기값에 고정.
-// 실시간 picture 는 entity.picture (PIXI 텍스처에 바인딩된 것).
-const mlPic = await page.evaluate(() => {
-    const o = Entry.container.getAllObjects().find(x => x.id === 'cell_ml');
-    return o.entity && o.entity.picture && o.entity.picture.id;
-});
-console.log(`  cell_ml entity.picture.id: ${mlPic}`);
-t.ok(mlPic && mlPic !== 'pic_idle', 'cell_ml 의 entity.picture 가 next_shape 로 갱신됨');
-
-// cell_br 의 visible 이 토글되거나 효과 누적
-const brState = await page.evaluate(() => {
-    const o = Entry.container.getAllObjects().find(x => x.id === 'cell_br');
-    return { hsv: o.entity.effect.hsv, visible: o.entity.visible };
-});
-console.log(`  cell_br: hsv=${brState.hsv}, visible=${brState.visible}`);
-t.ok(brState.hsv !== 0 || brState.visible !== undefined, 'cell_br 효과 활동 중');
-
-// title textBox 의 text 가 시 한 줄로 갱신됨
-const titleText = await page.evaluate(() => {
-    const o = Entry.container.getAllObjects().find(x => x.id === 'title');
-    return o.entity.getText();
-});
-console.log(`  title text: "${titleText}"`);
-t.ok(titleText.length > 0 && titleText !== '생김새의 향연', 'title 의 text_write 갱신됨');
+console.log('관측한 효과와 모양', seen);
+t.ok(seen.hue.filter(Number.isFinite).length > 1, 'cell_tl 색이 변한다');
+t.ok(seen.brightness.filter(Number.isFinite).length > 1, 'cell_tm 밝기가 변한다');
+const pictures = ['pic_idle', 'pic_hello', 'pic_w1', 'pic_w2'];
+t.ok(pictures.every(id => seen.next.includes(id)), 'cell_ml 다음 모양으로 네 그림을 순환한다');
+t.ok(pictures.every(id => seen.select.includes(id)), 'cell_mr 나머지 연산 결과에 따라 네 그림을 직접 지정한다');
+t.ok([true, false].every(v => seen.visible.includes(v)), 'cell_br 숨기기와 보이기가 모두 실행된다');
+t.ok(seen.titles.filter(title => title && title !== '생김새의 향연').length > 1, 'title 글이 갱신된다');
 
 // ── 완료 ───────────────────────────
 console.log('\n=== 완료 ===');

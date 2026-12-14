@@ -4,6 +4,7 @@
 // 진행 로직은 _006 과 동일(이미 검증). 여기선 (1) 전환 와이프가 보이는지 연속 프레임으로
 // 포착하고 (2) 핵심 플로우(start→match→game→mid→result)가 0 에러로 도는지만 확인한다.
 
+import { runtimeDirectory } from '../../tools/lib/check-output.mjs';
 import path from 'node:path';
 import url from 'node:url';
 import { bootEditor, loadFixture } from '../../tools/lib/editor-harness.mjs';
@@ -11,6 +12,7 @@ import {
     runFresh, getVar, clickObject, tapKey, waitFor, createReporter,
 } from '../../tools/lib/verify-harness.mjs';
 
+const output = runtimeDirectory('online-match');
 const __dirname = path.dirname(url.fileURLToPath(import.meta.url));
 const FIXTURE   = path.resolve(__dirname, 'online-match-casual_002.ent');
 
@@ -27,8 +29,8 @@ async function clipBox(page) {
 }
 async function shot(page, name) {
     const box = await clipBox(page);
-    await page.screenshot(box ? { path: path.join(__dirname, name), clip: box }
-                              : { path: path.join(__dirname, name) });
+    await page.screenshot(box ? { path: path.join(output, name), clip: box }
+                              : { path: path.join(output, name) });
     console.log('  📸', name);
 }
 const seeScene = (page, id, ms, label) =>
@@ -68,7 +70,7 @@ await shot(page, 'casual_1_start.png');
 await clickObject(page, 'start_ball');
 const box = await clipBox(page);
 for (let i = 0; i < 9; i++) {
-    await page.screenshot({ path: path.join(__dirname, `casual_wipe_${i}.png`), clip: box });
+    await page.screenshot({ path: path.join(output, `casual_wipe_${i}.png`), clip: box });
     await page.waitForTimeout(70);
 }
 await seeScene(page, 'match', 4000, 'match');

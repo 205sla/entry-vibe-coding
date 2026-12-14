@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 바운스 볼 게임 검증.
 //
-// Step 1: 로드 직후 21 오브젝트 (paddle + ball + 18 bricks + status_msg) 확인
+// Step 1: 로드 직후 오브젝트 4개 확인. 실행 시 벽돌 복제본 18개를 만든다.
 // Step 2: 실행 → 공이 움직임 (위치 변화)
 // Step 3: 좌/우 화살표 → 패들 이동
 // Step 4: 벽돌 파괴 시뮬 — ball 을 벽돌 위치로 강제 이동 후 충돌 → score/bricks_left 변화
@@ -106,11 +106,12 @@ const clones0  = await page.evaluate(() => {
 });
 console.log(`  before: 점수=${score0}, 남은벽돌=${bricks0}, 클론=${clones0}`);
 
-// ball 을 벽돌 행 0 의 col 2 위치 (-30, 120) 로 텔레포트
+// 실제로 남아 있는 벽돌에 공을 옮기는 상태 주입 검사.
 await page.evaluate(() => {
     const ball = Entry.container.getAllObjects().find(x => x.id === 'ball');
-    ball.entity.setX(-30);
-    ball.entity.setY(120);
+    const brick = Entry.container.getAllObjects().find(o => o.id === 'brick_template').clonedEntities[0];
+    ball.entity.setX(brick.getX());
+    ball.entity.setY(brick.getY());
 });
 await page.waitForTimeout(500);
 

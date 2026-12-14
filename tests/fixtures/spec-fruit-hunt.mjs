@@ -29,6 +29,7 @@ import {
 import { assets } from '../../tools/lib/game-assets.mjs';
 
 const GRID_X = [-100, 0, 100, -100, 0, 100, -100, 0, 100];
+const TIMER_Y = 92;
 const GRID_Y = [60, 60, 60, 0, 0, 0, -60, -60, -60];
 const FRUIT_NAMES = ['사과', '바나나', '포도', '귤', '수박'];
 // 주의: changeShape 는 picture index (1-base) 를 직접 받을 수 있어 list 룩업 불필요.
@@ -114,7 +115,7 @@ export default {
             objectType: 'textBox',
             text: '준비',
             entity: {
-                x: 0, y: 130, regX: 0, regY: 0,
+                x: 0, y: 116, regX: 0, regY: 0,
                 scaleX: 1, scaleY: 1, rotation: 0, direction: 90,
                 width: 320, height: 22,
                 font: '16px NanumGothic',
@@ -134,7 +135,7 @@ export default {
             pictures: [assets('star', { id: 'pic_brush' })],
             selectedPictureId: 'pic_brush',
             entity: {
-                x: -200, y: 110, regX: 22, regY: 22,
+                x: -200, y: TIMER_Y, regX: 22, regY: 22,
                 scaleX: 0.5, scaleY: 0.5, rotation: 0, direction: 90,
                 width: 44, height: 44, visible: true,
             },
@@ -181,13 +182,13 @@ export default {
                         ]),
                         // 좌측 끝으로
                         if_(cmp(getVar('time_left'), '<', 5), [
-                            locateXY(-200, calc(110, '+', rand(-3, 3))),
+                            locateXY(-200, calc(TIMER_Y, '+', rand(-3, 3))),
                         ]),
                         if_(cmp(getVar('time_left'), '>=', 5), [
-                            locateXY(-200, 110),
+                            locateXY(-200, TIMER_Y),
                         ]),
                         startDraw(),
-                        locateXY(calc(-200, '+', calc(getVar('time_left'), '*', 40)), 110),
+                        locateXY(calc(-200, '+', calc(getVar('time_left'), '*', 40)), TIMER_Y),
                         stopDraw(),
                     ]),
                 ],

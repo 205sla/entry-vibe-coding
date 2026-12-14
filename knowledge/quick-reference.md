@@ -4,6 +4,8 @@
 
 `.ent` = **gzip + ustar tar**. 내부에 `temp/project.json` + 해시 샤딩된 에셋들.
 
+작품을 만들 때는 [제작 사이클](../CLAUDE.md#제작-사이클)과 [엽서 소스](../examples/postcard/spec.mjs)부터 본다. 이 문서는 파일 안쪽을 직접 살펴볼 때 쓴다.
+
 ## 30초 요약
 
 ```
@@ -84,19 +86,11 @@
 | 블록 타입 레퍼런스 + params 구조 + 필드 vs 블록 | [`04-script-and-blocks.md`](04-script-and-blocks.md) |
 | 편집기(entryjs) 오프라인 호스팅 | [`05-host-editor.md`](05-host-editor.md) |
 | 소리가 안 남 / WAV·MP3 실제 출력 검사 / 웹 404 | [`15-audio-verification.md`](15-audio-verification.md) · 로컬 서버 실행 후 `node games/audio-check/verify.mjs` |
-| Entry 엔진의 불변 동작 (60fps 반복, short-circuit, 키 이벤트 등) | [`07-runtime-quirks.md`](07-runtime-quirks.md) |
+| 엔진별 관찰 기록 (반복·논리 연산·키 이벤트 등) | [`07-runtime-quirks.md`](07-runtime-quirks.md) |
 | 과거에 해결한 버그 요약 (가드 링크) | [`lessons.md`](lessons.md) |
 | 엔트리랩스 공식 문서 인덱스 | [`00-official-sources.md`](00-official-sources.md) |
 | 날짜별 학습 로그 | [`CHANGELOG.md`](CHANGELOG.md) |
 
 ## 생성 툴
 
-```bash
-# spec JSON → .ent
-node tools/make-ent.mjs tests/fixtures/spec-<name>.json tests/fixtures/<name>.ent
-
-# 검증
-npm run verify
-```
-
-spec JSON 작성법은 저장소 루트의 [`../README.md`](../README.md) "② spec JSON" 섹션 참조.
+`node tools/make-ent.mjs games/demo/spec.mjs --next`는 정적 검사 후 다음 번호를 만든다. JSON 입력도 가능하다. 원시 블록은 [필드와 블록 슬롯](04-script-and-blocks.md), 실행은 [입력 검사](05-host-editor.md#작품별-입력-검사)를 참고한다.

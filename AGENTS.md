@@ -1,6 +1,7 @@
-# AI agent entry point
+# 이 폴더에서 작업할 때
 
-Read [CLAUDE.md](CLAUDE.md) before changing this repository or creating a game.
-It is the canonical workflow for every agent: prebuilt engine setup, numbered
-`.ent` outputs, host-only adaptations, and the L1–L5 verification ladder.
-Use [knowledge/README.md](knowledge/README.md) to find the relevant reference.
+새 대화에서도 [CLAUDE.md](CLAUDE.md)를 먼저 직접 읽는다. 모든 AI 도우미가 쓰는 짧은 작업 지침이다.
+
+- 준비 요청은 **환경 준비**까지만 진행한다.
+- 작품 요청은 **제작 사이클**과 **검증 사다리**를 따른다. 수정할 때 기존 파일을 남기고 새 번호로 만든다. 마지막에 실제로 전달할 파일의 동작을 확인한다.
+- 엔진 배포본을 직접 빌드하거나 수정하지 않는다. 필요한 기술 자료는 [지식 목차](knowledge/README.md)에서 찾는다.

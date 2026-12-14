@@ -16,7 +16,7 @@
 //   paddle_hit   — 공의 dy 양수 강제 (패들에서 항상 위로)
 
 import {
-    when, repeat, if_, cmp, and_, isPressed, calc, getVar, setVar, changeVar, wait,
+    displayVariable, when, repeat, if_, cmp, and_, isPressed, calc, getVar, setVar, changeVar, wait,
     moveX, moveY, locateXY, coord, reach,
     sendMessage, stopRepeat,
     obj, picture,
@@ -26,7 +26,7 @@ import {
 } from '../../tools/lib/spec-dsl.mjs';
 import { assets } from '../../tools/lib/game-assets.mjs';
 
-const COL_X = [-150, -90, -30, 30, 90, 150];
+const COL_X = [-110, -50, 10, 70, 130, 190];
 const ROW_Y = [120, 90, 60];
 const ROW_PIC = ['pic_r', 'pic_o', 'pic_g'];
 
@@ -47,8 +47,9 @@ export default {
         { id: 'paddle_hit',  name: '패들충돌' },
     ],
     variables: [
-        { id: 'score',       name: '점수', value: '0', visible: true,  x: -220, y: 120 },
-        { id: 'lives',       name: '목숨', value: '3', visible: true,  x: -220, y: 90  },
+        // Leave the first brick and the paddle clear. stageY increases upwards.
+        displayVariable('score', '점수', { stageX: -233, stageY: 115 }),
+        displayVariable('lives', '목숨', { value: 3, stageX: -233, stageY: 85 }),
         { id: 'bricks_left', name: '남은벽돌', value: '18', visible: false },
         { id: 'ball_dx', name: 'dx', value: '2', visible: false },
         { id: 'ball_dy', name: 'dy', value: '3', visible: false },
@@ -70,7 +71,7 @@ export default {
                 colour: '#1f2937',
                 bgColor: '#fef3c7',
                 lineBreak: true,
-                textAlign: 1,
+                textAlign: 0,
                 visible: false,
             },
             script: [

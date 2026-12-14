@@ -58,6 +58,8 @@ playentry.org 에서 내보낸 실제 작품 `.ent`(저장소 밖의 로컬 파�
 
 `objects[*].scene`은 이 `id` 중 하나와 반드시 일치.
 
+이 저장소의 [생성기](../lib/project-data.js)는 파일을 완성할 때 장면 id에 `entry_vibe_coding_v1_`를 붙이고 이름 충돌을 피한다. 소스에는 같은 짧은 id로 장면과 참조를 작성한다. 실행 검사에서는 최종 id 또는 장면 이름을 확인한다. [아이디와 참조 보존 검사](../tests/project-data.test.js)
+
 > **참고**: Entry 내장 `Entry.loadProject()` (no args) starter는 scene id를
 > `"7dwq"`로 하드코딩 ([`entryjs/src/class/project.js:82`](https://github.com/entrylabs/entryjs/blob/53e121523760f15961cd14ab7cb93563a79eaab3/src/class/project.js#L82)).
 > 하지만 이 건 Entry가 내부적으로 쓰는 초기 프로젝트일 뿐 우리 `.ent`에 강제되는 값이 아니다.

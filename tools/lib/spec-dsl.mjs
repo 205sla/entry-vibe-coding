@@ -31,14 +31,23 @@
 
 // ── Primitives ───────────────────────────────────────────────────
 
-export const num   = (n) => ({ type: 'number', params: [String(n)] });
-export const txt   = (s) => ({ type: 'text',   params: [String(s)] });
-export const bool  = (b) => ({ type: b ? 'True' : 'False', params: [] });
+function literal(value, helper) {
+    if (value == null || !['string', 'number', 'boolean'].includes(typeof value) || (typeof value === 'number' && !Number.isFinite(value))) {
+        throw new TypeError(helper + ': 리터럴이 필요합니다. getVar(...) 같은 블록은 감싸지 말고 값 자리에 바로 넣으세요.');
+    }
+    return String(value);
+}
+export const num   = (n) => ({ type: 'number', params: [literal(n, 'num')] });
+export const txt   = (s) => ({ type: 'text',   params: [literal(s, 'txt')] });
+export function bool(b) {
+    if (![true, false, 0, 1].includes(b)) throw new TypeError("bool: true/false 또는 0/1을 쓰세요. 실행 중 값은 cmp(getVar('flag'), '==', 1)로 비교하세요.");
+    return { type: b ? 'True' : 'False', params: [] };
+}
 export const color = (hex) => ({ type: 'color', params: [hex] });
 
 // Force a value to be unwrapped as a bare-string field (sentinel for cases
 // where registry slot info is missing — e.g. function param synthesized types).
-export const field = (s) => ({ __field: String(s) });
+export const field = (s) => ({ __field: literal(s, 'field') });
 
 // ── Variables / lists ────────────────────────────────────────────
 
@@ -79,7 +88,26 @@ export const setListAt    = (listId, index, value) => ({ type: 'change_value_lis
 
 // String concat — `combine_something` has paramsKeyMap {VALUE1:1, VALUE2:3} with
 // Text slots at 0/2/4 (UI labels, leave null). Caller writes `combine(a, b)`.
-export const combine = (a, b) => ({ type: 'combine_something', params: [null, _val(a), null, _val(b), null] });
+// Fail here, while the call site and all operands are still available. A later
+// --check cannot recover arguments that JavaScript has already discarded.
+function requireArgs(name, args, count, example) {
+    // A binary helper can also be used directly as an Array.reduce callback.
+    if (count === 2 && args.length === 4 && Number.isInteger(args[2]) &&
+        Array.isArray(args[3]) && args[3][args[2]] === args[1]) args = [args[0], args[1]];
+    if (args.length !== count || Array.from(args).some(value => value == null)) {
+        throw new TypeError(`${name}: 인자 ${count}개가 필요합니다 (받은 수 ${args.length}, null·undefined 불가). 예: ${example}`);
+    }
+}
+
+export function combine(a, b) {
+    requireArgs('combine', arguments, 2, "combine(combine('A', 'B'), 'C') 또는 joinText('A', 'B', 'C')");
+    return { type: 'combine_something', params: [null, _val(a), null, _val(b), null] };
+}
+
+export function joinText(...parts) {
+    if (parts.length < 2) throw new TypeError("joinText: 두 값 이상을 넣으세요. 예: joinText('점수 ', getVar('score'))");
+    return parts.reduce((a, b) => combine(a, b));
+}
 
 // ── String ops (block_calc.js calc_string 계열) ───────────────────
 // 한글 처리(es-hangul 포팅)의 핵심 빌딩블록. Text 슬롯(짝수 인덱스)은 UI 라벨이라
@@ -103,10 +131,22 @@ const OPS = { '+': 'PLUS', '-': 'MINUS', '*': 'MULTI', '/': 'DIVIDE' };
 
 // Binary calc. Operator can be the symbol (+,-,*,/) or the keyword (PLUS,...).
 //   calc(a, '+', b)
-export const calc = (left, op, right) => ({
-    type: 'calc_basic',
-    params: [_val(left), OPS[op] || op, _val(right)]
-});
+export function calc(left, op, right) {
+    requireArgs('calc', arguments, 3, "calc(calc(a, '+', b), '+', c) 또는 sum(a, b, c)");
+    if (op === '%') return mod(left, right); // Entry modulo, not JS remainder for negative values
+    const operator = Object.hasOwn(OPS, op) ? OPS[op] : op;
+    if (!Object.values(OPS).includes(operator) && !Object.values(OPS).includes(operator?.__field)) {
+        throw new TypeError("calc: + - * / 중 하나를 쓰세요. 예: calc(2, '*', 3). 나머지는 mod(a, b)");
+    }
+    return { type: 'calc_basic', params: [_val(left), operator, _val(right)] };
+}
+
+// Build a left-associated tree of native PLUS blocks. No JS coercion or
+// arithmetic shortcuts: Entry itself decides whether a value is numeric.
+export function sum(...terms) {
+    if (terms.length < 2) throw new TypeError("sum: 두 값 이상을 넣으세요. 예: sum(2, 3, 7)");
+    return terms.reduce((a, b) => calc(a, '+', b));
+}
 
 // Random integer between min/max.
 export const rand = (min, max) => ({
@@ -115,7 +155,7 @@ export const rand = (min, max) => ({
 });
 
 // 정수 나머지 / 몫. quotient_and_mod 의 paramsKeyMap: LH=1, RH=3, OPERATOR=5.
-//   mod(a, b)      → a % b
+//   mod(a, b)      → a - b * floor(a / b). 음수에서 JS의 %와 다를 수 있다.
 //   quotient(a, b) → floor(a / b)
 export const mod      = (a, b) => ({ type: 'quotient_and_mod', params: [null, _val(a), null, _val(b), null, 'MOD'] });
 export const quotient = (a, b) => ({ type: 'quotient_and_mod', params: [null, _val(a), null, _val(b), null, 'QUOTIENT'] });
@@ -129,13 +169,23 @@ const CMPS = {
 
 // Comparison expression. Operator can be the symbol or the keyword.
 //   cmp(getVar('hp'), '<=', 0)
-export const cmp = (left, op, right) => ({
-    type: 'boolean_basic_operator',
-    params: [_val(left), CMPS[op] || op, _val(right)]
-});
+export function cmp(left, op, right) {
+    requireArgs('cmp', arguments, 3, "cmp(a, '<', b). 범위는 and_(cmp(a, '<', b), cmp(b, '<', c))");
+    const operator = Object.hasOwn(CMPS, op) ? CMPS[op] : op;
+    if (!Object.values(CMPS).includes(operator?.__field ?? operator)) {
+        throw new TypeError("cmp: == != < <= > >= 중 하나를 쓰세요. 예: cmp(getVar('score'), '>=', 3)");
+    }
+    return { type: 'boolean_basic_operator', params: [_val(left), operator, _val(right)] };
+}
 
-export const and_ = (a, b) => ({ type: 'boolean_and_or', params: [_val(a), 'AND', _val(b)] });
-export const or_  = (a, b) => ({ type: 'boolean_and_or', params: [_val(a), 'OR',  _val(b)] });
+export function and_(a, b) {
+    requireArgs('and_', arguments, 2, 'and_(and_(a, b), c)');
+    return { type: 'boolean_and_or', params: [_val(a), 'AND', _val(b)] };
+}
+export function or_(a, b) {
+    requireArgs('or_', arguments, 2, 'or_(or_(a, b), c)');
+    return { type: 'boolean_and_or', params: [_val(a), 'OR', _val(b)] };
+}
 export const not_ = (a)    => ({ type: 'boolean_not', params: [null, _val(a), null] });
 
 // Keyboard fields hold the numeric key code as a string ('37' = ←). The engine
@@ -152,7 +202,7 @@ export function keyCode(key) {
     if (key === ' ') return '32';
     const s = String(key).trim();
     if (/^\d+$/.test(s)) return s;
-    if (KEY_NAMES[s.toLowerCase()] !== undefined) return String(KEY_NAMES[s.toLowerCase()]);
+    if (Object.hasOwn(KEY_NAMES, s.toLowerCase())) return String(KEY_NAMES[s.toLowerCase()]);
     const letter = /^(?:key)?([a-z])$/i.exec(s);
     if (letter) return String(letter[1].toUpperCase().charCodeAt(0));
     const digit = /^digit([0-9])$/i.exec(s);
@@ -241,8 +291,9 @@ export const removeDialog = () => ({ type: 'remove_dialog', params: [null] });
 
 // `repeat.basic(n, [body])`     → fixed N iterations
 // `repeat.inf([body])`          → forever
-// `repeat.until(cond, [body])`  → while-not (Entry's repeat_while_true with WAIT op)
+// `repeat.until(cond, [body])`  → while-not (Entry's repeat_while_true with 'until' option)
 export const repeat = {
+    until: (cond, body) => ({ type: 'repeat_while_true', params: [_val(cond), 'until', null], statements: [body] }),
     basic: (n, body) => ({ type: 'repeat_basic', params: [_val(n), null], statements: [body] }),
     inf:   (body)    => ({ type: 'repeat_inf',   params: [null, null],    statements: [body] }),
 };
@@ -305,11 +356,12 @@ export const timer = {
 
 // ── Dialog / input ───────────────────────────────────────────────
 
-// dialog accepts only static strings — passing numeric values causes
-// `_text.replace is not a function` crash. See knowledge/lessons.md.
-export const say = (textStr) => ({ type: 'dialog', params: [String(textStr), 'speak', null] });
-export const sayFor = (textStr, sec) => ({ type: 'dialog_time', params: [String(textStr), _val(sec), 'speak', null] });
-export const askWait = (prompt) => ({ type: 'ask_and_wait', params: [String(prompt), null] });
+// Dialog bubbles need strings. For computed values use a native text block
+// rather than converting the block object to "[object Object]" during build.
+const speech = value => value?.type ? combine('', value) : literal(value, 'say');
+export const say = (value) => ({ type: 'dialog', params: [speech(value), 'speak', null] });
+export const sayFor = (value, sec) => ({ type: 'dialog_time', params: [speech(value), _val(sec), 'speak', null] });
+export const askWait = (prompt) => ({ type: 'ask_and_wait', params: [speech(prompt), null] });
 
 // ── User-defined functions ───────────────────────────────────────
 
@@ -477,13 +529,15 @@ export function pictureFromGen(gen, opts = {}) {
 //   - sprite-gen output ({ svgString, dimension }) — auto-wrapped via pictureFromGen
 //   - explicit picture object ({ id, fileurl, dimension, ... } or { svgString, ... })
 export function obj(id, name, opts = {}) {
+    if (opts.script && opts.threads) throw new Error(`obj(${id}): script(한 줄 묶음) 또는 threads(여러 묶음) 중 하나만 지정하세요.`);
+    if (opts.picture && opts.pictures) throw new Error(`obj(${id}): picture 또는 pictures 중 하나만 지정하세요.`);
     let pic = null;
     if (opts.picture) {
         if (typeof opts.picture === 'string') {
             pic = picture(opts.picture);
         } else if (opts.picture.svgString && !opts.picture.imageType) {
             // Bare gen output without explicit imageType — wrap.
-            pic = pictureFromGen(opts.picture);
+            pic = pictureFromGen(opts.picture, opts.picture);
         } else {
             pic = opts.picture;
         }
@@ -494,11 +548,37 @@ export function obj(id, name, opts = {}) {
         objectType: opts.objectType || 'sprite',
         scene: opts.scene,
         pictures: pic ? [pic] : (opts.pictures || []),
-        entity: opts.entity || { x: 0, y: 0, scaleX: 0.4, scaleY: 0.4, direction: 90 },
+        entity: opts.entity || (opts.objectType === 'textBox' ? {} : { x: 0, y: 0, scaleX: 0.4, scaleY: 0.4, direction: 90 }),
         script: opts.script ? [opts.script] : (opts.threads || [[]]),
     };
-    if (opts.text !== undefined) out.text = opts.text;
+    for (const key of ['text', 'sounds', 'rotateMethod', 'lock', 'selectedPictureId']) {
+        if (opts[key] !== undefined) out[key] = opts[key];
+    }
     return out;
+}
+
+// Fixed width, named alignment and a real font. Position refers to the box
+// centre. entity.textAlign (0, 1, 2) is also accepted for raw Entry specs.
+export function textBox(id, text, options = {}) {
+    const { name = id, x = 0, y = 0, width = 220, height = 40, align,
+        fontSize = 18, fontFamily = 'NanumGothic', entity = {}, ...rest } = options;
+    const names = { center: 0, left: 1, right: 2 };
+    if (align !== undefined && !Object.hasOwn(names, align)) {
+        throw new TypeError(`textBox(${id}): align은 'center', 'left', 'right' 중 하나입니다.`);
+    }
+    if (align !== undefined && entity.textAlign !== undefined && names[align] !== entity.textAlign) {
+        throw new TypeError(`textBox(${id}): align과 entity.textAlign이 다릅니다. 둘 중 하나만 지정하세요.`);
+    }
+    return obj(id, name, { ...rest, objectType: 'textBox', text, entity: {
+        x, y, width, height, scaleX: 1, scaleY: 1, regX: 0, regY: 0,
+        font: `${fontSize}px ${fontFamily}`, lineBreak: true,
+        textAlign: names[align] ?? 0, ...entity,
+    } });
+}
+
+// A variable label uses a downward y axis and starts at its left edge.
+export function displayVariable(id, name, { stageX = -220, stageY = 110, value = 0 } = {}) {
+    return { id, name, visible: true, x: stageX, y: -stageY, value: literal(value, 'displayVariable') };
 }
 
 // textBox helpers — only run on objectType:'textBox' (engine isNotFor:['sprite']).

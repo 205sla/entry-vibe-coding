@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // Discover tools/verify-*.mjs and games/**/verify*.mjs before starting a server.
+import { runtimeDirectory } from './lib/check-output.mjs';
+import { localEditor } from './lib/local-editor.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -121,21 +123,29 @@ export async function main(args = process.argv.slice(2)) {
     const browser = await chromium.launch();
     await browser.close();
     const baseURL = process.env.BASE_URL || 'http://localhost:3000';
-    let server, serverReady = false;
+    const output = runtimeDirectory('');
+    console.log('[runner] output: ' + path.relative(ROOT, output));
+    let server, editor, serverReady = false;
     const interrupted = () => { void Promise.all([...activeChildren, server].map(stopChild)).finally(() => process.exit(130)); };
     process.once('SIGINT', interrupted);
     process.once('SIGTERM', interrupted);
     try {
-        server = await startEditorServer(baseURL, spawned => { server = spawned; });
-        serverReady = !!server;
+        if (!process.env.BASE_URL && !args.includes('--keep-server')) {
+            editor = await localEditor();
+            process.env.BASE_URL = editor.url;
+        } else {
+            server = await startEditorServer(baseURL, spawned => { server = spawned; });
+            serverReady = !!server;
+        }
         const results = [];
         for (const script of scripts) {
             const result = await runScript(script, { timeoutMs });
             results.push(result);
-            const logFile = path.join(ROOT, 'test-results/runtime', script.replaceAll('/', '__') + '.log');
+            const logFile = path.join(output, script.replaceAll('/', '__') + '.log');
             fs.mkdirSync(path.dirname(logFile), { recursive: true });
             fs.writeFileSync(logFile, result.out);
             console.log((result.code === 0 ? 'PASS ' : 'FAIL ') + script + ' (' + (result.ms / 1000).toFixed(1) + 's)');
+            for (const line of result.out.split('\n').filter(l => l.includes('PERF:'))) console.log(line);
             if (result.code !== 0) console.log((result.timedOut ? 'Timed out\n' : '') + result.out.split('\n').slice(-30).join('\n'));
         }
         const failed = results.filter(result => result.code !== 0).length;
@@ -144,6 +154,10 @@ export async function main(args = process.argv.slice(2)) {
     } finally {
         process.removeListener('SIGINT', interrupted);
         process.removeListener('SIGTERM', interrupted);
+        if (editor) {
+            await editor.close();
+            delete process.env.BASE_URL;
+        }
         if (!args.includes('--keep-server') || !serverReady) await stopChild(server);
         else if (server) { server.stderr.destroy(); server.disconnect(); server.unref(); }
     }

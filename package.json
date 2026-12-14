@@ -4,25 +4,27 @@
   "private": true,
   "license": "MIT",
   "description": "Offline-first Entry editor for authoring .ent game projects, based on entryjs dist.",
+  "engines": { "node": ">=20.9.0" },
   "scripts": {
     "setup": "node scripts/setup.mjs",
     "start": "node server.js",
     "build:registry": "node tools/build-block-registry.mjs",
     "build:assets": "node tools/build-game-assets.mjs",
-    "test:smoke": "node --test tests/*.test.js",
+    "test:smoke": "node tools/test-smoke.mjs",
     "test:e2e": "playwright test",
+    "verify:setup": "npm run test:smoke && playwright test -g \"loads with no page errors\" && node tools/check-project.mjs tests/fixtures/bounce-ball.ent tests/fixtures/bounce-ball.check.mjs",
     "verify:runtime": "node tools/run-all-verify.mjs",
     "verify:links": "node tools/check-knowledge-links.mjs",
-    "verify": "npm run test:smoke && npm run verify:links && npm run test:e2e && npm run verify:runtime",
+    "verify": "npm run test:smoke && npm run lint && npm run verify:links && npm run test:e2e && npm run verify:runtime",
     "lint": "eslint ."
   },
   "dependencies": {
     "acorn": "^8.16.0",
     "acorn-walk": "^8.3.5",
-    "express": "^4.19.2",
-    "multer": "^1.4.5-lts.1",
+    "express": "^4.22.3",
+    "multer": "^2.5.0",
     "puid": "^1.0.7",
-    "sharp": "^0.33.5",
+    "sharp": "^0.35.6",
     "uid": "^2.0.2"
   },
   "devDependencies": {

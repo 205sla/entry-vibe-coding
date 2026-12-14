@@ -8,6 +8,12 @@
 
 ---
 
+## 제작과 검증
+
+- [2026-12-14] 연산 인자가 조용히 사라지던 문제와 기존 파일 덮어쓰기 방지. [호출·슬롯·동시 출력 검사](../tests/author.test.js)
+- [2026-12-14] 글꼴 누락과 정렬·위치 혼동, 저장 후 동작 차이 확인. [한글·입력·오디오 회귀 검사](../tests/author-e2e.spec.js)
+- [2026-12-14] 다른 실행의 서버 종료와 근거 파일 덮어쓰기 방지. [독립 서버](../tools/lib/local-editor.js), [실행별 경로](../tools/lib/check-output.mjs), [CI 변경 검사](../.github/workflows/cold-clone.yml)
+
 ## 편집기 부팅
 
 - [2026-09-17] 아래 2026-04-23의 SoundJS 래퍼·preload-js strip은 폐기됐다. 현재 가드는 [공식 오디오 설치·검증](15-audio-verification.md)이며 예외를 무시한 부팅은 무음을 숨겼다.

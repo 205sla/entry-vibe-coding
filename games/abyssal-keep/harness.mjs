@@ -1,9 +1,11 @@
+import {runtimeDirectory} from '../../tools/lib/check-output.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from '@playwright/test';
 import {loadFixture} from '../../tools/lib/editor-harness.mjs';
 import {runFresh,useGameTimeWaits} from '../../tools/lib/verify-harness.mjs';
+export const output=runtimeDirectory('abyssal-keep');
 export const dir=path.dirname(fileURLToPath(import.meta.url));
 export const latest=()=>fs.readdirSync(dir).filter(x=>/^abyssal-keep_\d+\.ent$/.test(x)).sort().at(-1);
 export async function boot(){
@@ -33,4 +35,4 @@ export async function keys(page,pressed){await page.evaluate(pressed=>{
  for(const key of pressed)if(!before.includes(key))document.dispatchEvent(new KeyboardEvent('keydown',{code:key,key}));window.__testKeys=pressed;
 },pressed);}
 export async function tap(page,key,ms=100){await keys(page,[key]);await page.waitForTimeout(ms);await keys(page,[]);await page.waitForTimeout(80);}
-export async function screenshot(page,name){const data=await page.evaluate(()=>document.querySelector('#entryCanvas').toDataURL('image/png'));fs.writeFileSync(path.join(dir,name+'.png'),Buffer.from(data.split(',')[1],'base64'));}
+export async function screenshot(page,name){const data=await page.evaluate(()=>document.querySelector('#entryCanvas').toDataURL('image/png'));fs.writeFileSync(path.join(output,name+'.png'),Buffer.from(data.split(',')[1],'base64'));}

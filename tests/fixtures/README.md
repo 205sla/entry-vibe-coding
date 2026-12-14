@@ -3,7 +3,7 @@
 각 fixture 의 목적, 시연 패턴, 관련 verify 스크립트, 관련 knowledge 페이지를 정리.
 
 > 새 게임을 만든다면 파일 위치(`games/<이름>/spec.mjs`)·`_001` 번호·검증 사다리는 [CLAUDE.md](../../CLAUDE.md)를
-> 따른다. 이 표는 베낄 예제를 고르는 용도다.
+> 따른다. 필요한 동작을 실험한 예제와 검사 방법을 아래 표에서 찾을 수 있다.
 
 > 빌드: `node tools/make-ent.mjs <spec.{json,mjs}> <name>.ent`
 > 검증만 (빌드 없이): `node tools/make-ent.mjs --check <spec>`
@@ -31,7 +31,7 @@
 | **사용자 정의 함수 (`function_create_value`)** | [`spec-fibonacci.mjs`](spec-fibonacci.mjs) | ✓ | |
 | **글상자 (`text_write`) + ask_and_wait 루프** | [`spec-name-loop.mjs`](spec-name-loop.mjs) | ✓ | textBox 단일 오브젝트 데모 |
 | **textBox 클릭 hit-test (투명 vs hex bgColor)** | [`spec-textbox-click.mjs`](spec-textbox-click.mjs) | ✓ | 버튼 디자인 회귀 가드 |
-| **글상자 레이아웃 — entity 기본값 함정 · lineBreak 접기/클리핑 · 묻기 입력칸·말풍선 · 장면 재진입** | [`spec-textbox-layout.mjs`](spec-textbox-layout.mjs) | ✓ | 화면이 **에러 없이 틀리는** 네 경로의 회귀 가드. `entity` 를 `{x,y}` 만 주면 `fontSize` 가 NaN 이 되는 것까지 재현한다 ([knowledge/07 §fontSize NaN](../../knowledge/07-runtime-quirks.md#글상자-entity-를-비워두면-fontsize-가-nan--글자가-10px-로-쪼그라든다)) |
+| **글상자 레이아웃 — entity 기본값 함정 · lineBreak 접기/클리핑 · 묻기 입력칸·말풍선 · 장면 재진입** | [`spec-textbox-layout.mjs`](spec-textbox-layout.mjs) | ✓ | 화면이 **에러 없이 틀리는** 네 경로의 회귀 가드. 위치만 주면 기본 글꼴이 들어가는지 확인하고 긴 문장의 높이 부족도 재현한다 ([knowledge/07 §fontSize NaN](../../knowledge/07-runtime-quirks.md#글상자-entity-를-비워두면-fontsize-가-nan--글자가-10px-로-쪼그라든다)) |
 | **생김새 17 블록 종합 — 미디어 아트** | [`spec-media-art.mjs`](spec-media-art.mjs) | ✓ | 3×3 mascot 그리드 + 효과/모양/크기/뒤집기/z-order 동시 시연 |
 | **바운스 볼 (Breakout 스타일) — 패들·벽돌·점수·목숨·게임오버** | [`spec-bounce-ball.mjs`](spec-bounce-ball.mjs) | ✓ | 6×3 벽돌 + 메시지 기반 충돌 반사 · 누르고 있는 동안 이동(반복 + `isPressed`) |
 | **과일 사냥 — 3×3 클론 grid + 붓 타이머 + 점수/콤보/레벨** | [`spec-fruit-hunt.mjs`](spec-fruit-hunt.mjs) | ✓ | 클론 좌표 비교로 정답 판정 + 붓 매 프레임 redraw |
@@ -76,7 +76,7 @@ export default {
 | `name-loop` | [`verify-name-loop.mjs`](../../tools/verify-name-loop.mjs) | 답 3 회 주입 → 글상자 text 갱신 (`canvasInputComplete` + `text_write`) |
 | `textbox-click` | [`verify-textbox-click.mjs`](../../tools/verify-textbox-click.mjs) | 5×5 그리드 클릭: 투명 24% vs 불투명 100% — pixelPerfect 동작 회귀 가드 |
 | `media-art`     | [`verify-media-art.mjs`](../../tools/verify-media-art.mjs)         | 17 looks 블록 type 등장 + 3 시점 스크린샷 + 효과/picture 누적 변화 |
-| `bounce-ball`   | [`verify-bounce-ball.mjs`](../../tools/verify-bounce-ball.mjs)     | 21 오브젝트 + 공 이동 + 좌/우 키 패들 + 벽돌 파괴 + 패들 hit + GAME OVER |
+| `bounce-ball`   | [`verify-bounce-ball.mjs`](../../tools/verify-bounce-ball.mjs)     | 원본과 벽돌 복제본 + 공 이동 + 좌/우 키 패들 + 벽돌 파괴 + 패들 hit + GAME OVER |
 | `fruit-hunt`    | [`verify-fruit-hunt.mjs`](../../tools/verify-fruit-hunt.mjs)       | 9 클론 spawn + 정답 클릭 → score/combo + 스테이지 클리어 → 새 라운드 + 페널티 + GAME OVER |
 | `healthbar-brush` | [`verify-healthbar-brush.mjs`](../../tools/verify-healthbar-brush.mjs) | hp ∈ {100,50,10,0} 픽셀 단조성 |
 | `platformer` | [`verify-platformer.mjs`](../../tools/verify-platformer.mjs) | 발판별 착지 y + 시차 스크롤 |

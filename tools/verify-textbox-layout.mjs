@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 // 글상자 레이아웃 회귀 가드 — knowledge/07 의 네 주장을 실제 엔진에서 확인한다.
 //
-//   ① entity 를 비워두면 fontSize 가 NaN
-//      → knowledge/07 §글상자 entity 를 비워두면 fontSize 가 NaN
+//   ① 위치만 지정해도 생성기가 기본 글꼴과 배율을 넣는다.
 //   ② lineBreak:true 는 width 에서 접고 height 를 넘는 줄을 버린다
 //      → knowledge/07 §lineBreak:true 는 height 를 넘는 줄을 그리지 않고 버린다
 //   ③ `묻기` 입력칸이 무대 아래를 덮고, 말풍선은 x:500 으로 밀어낼 수 있다
@@ -30,7 +29,7 @@ const { browser, page, pageErrors } = await bootEditor();
 try {
     await loadFixture(page, FIXTURE);
 
-    // ── ① entity 를 비워두면 fontSize 가 NaN ────────────────────────────────
+    // ① 기본 글꼴과 명시적 설정을 모두 확인한다.
     const fonts = await page.evaluate(() => {
         const out = {};
         for (const o of Entry.container.objects_) {
@@ -44,11 +43,9 @@ try {
         }
         return out;
     });
-    console.log('\n① entity 기본값 함정');
-    t.ok(Number.isNaN(fonts['기본entity'].fontSize),
-        'entity 를 {x,y} 만 주면 fontSize 가 NaN '
-        + `(got ${fonts['기본entity'].fontSize}) — 이게 깨지면 make-ent 가 고쳐진 것이니 `
-        + 'knowledge/07·03 을 함께 갱신할 것');
+    console.log('\n① entity 기본값');
+    t.eq(fonts['기본entity'].fontSize, 18, 'x와 y만 지정해도 기본 18px 글꼴이 적용된다');
+    t.eq(fonts['기본entity'].scaleX, 1, '글상자 기본 배율은 1');
     t.eq(fonts['전체entity'].fontSize, 16, 'entity 를 전부 명시하면 fontSize 가 그대로');
     t.eq(fonts['전체entity'].scaleX, 1, '명시한 scaleX 가 유지됨 (기본값 1.2 로 안 덮임)');
 

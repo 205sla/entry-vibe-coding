@@ -48,7 +48,12 @@ export function checkSpecReferences(input, registry, publicDir) {
     const ref = (value, map, where, kind) => {
         const id = literal(value);
         if (id === undefined) return;
-        if (!map.has(String(id))) error(where, 'unknown ' + kind + ' reference: ' + id);
+        if (!map.has(String(id))) {
+            const hint = kind === 'variables' && ['x', 'y'].includes(id)
+                ? " 좌표를 읽으려면 coord('self', '" + id + "') 또는 coord(오브젝트ID, '" + id + "')를 쓰세요."
+                : ' 선언한 id를 확인하세요.';
+            error(where, 'unknown ' + kind + ' reference: ' + id + hint);
+        }
     };
     for (const [index, variable] of spec.variables.entries()) {
         if (variable.object != null) ref(variable.object, objects, 'variables[' + index + '].object', 'object');

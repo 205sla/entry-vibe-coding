@@ -8,6 +8,7 @@
 //
 // 사전 조건: npm start.
 
+import { runtimeDirectory } from './lib/check-output.mjs';
 import path from 'node:path';
 import url from 'node:url';
 import { bootEditor, loadFixture } from './lib/editor-harness.mjs';
@@ -129,7 +130,7 @@ log(errs.length === 0, `pageErrors === 0 (실제: ${errs.length})`);
 if (errs.length) for (const e of errs.slice(0, 3)) console.log('   - ', e);
 
 // 스크린샷
-const shot = path.join(__dirname, 'verify-circle-recursive.png');
+const shot = path.join(runtimeDirectory('fixtures'), 'verify-circle-recursive.png');
 await page.screenshot({ path: shot });
 console.log(`\n스크린샷: ${path.relative(path.resolve(__dirname, '..'), shot)}`);
 
