@@ -131,3 +131,20 @@ test('sprite stage dimensions are opt-in and respect the selected picture', asyn
     assert.ok(validateSpec(old).some(i => i.severity === 'warning' && i.msg.includes('stageWidth')));
     assert.equal((await buildProject(old)).project.objects[0].entity.width, 12);
 });
+
+test('scene-only setup is a hint in single-scene projects, never a rewrite', async () => {
+    const { obj, when, moveY } = await dsl();
+    const { validateSpec } = await builder();
+    const subject = (...threads) => obj('leaf', '잎', { threads });
+    const landing = [when.sceneStart(), moveY(3)];
+    const spec = { objects: [subject(landing)] };
+    const before = JSON.stringify(spec);
+    const hints = input => validateSpec(input).filter(i => i.msg.includes('when.sceneStart()'));
+    assert.equal(hints(spec).length, 1);
+    assert.equal(hints(spec)[0].severity, 'warning');
+    assert.equal(hints(spec)[0].path, 'objects[0=leaf].script[0][0]');
+    assert.match(hints(spec)[0].msg, /when\.run\(\)/);
+    assert.equal(JSON.stringify(spec), before);
+    assert.deepEqual(hints({ objects: [subject([when.run(), moveY(3)], landing)] }), []);
+    assert.deepEqual(hints({ ...spec, scenes: [{ id: 'intro', name: '처음' }, { id: 'next', name: '다음' }] }), []);
+});

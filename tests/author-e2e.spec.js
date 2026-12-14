@@ -300,3 +300,32 @@ test('play back visible cues including a repeated position, at the requested sta
     const saved = await saveFixture(page, info.outputPath('saved.ent'));
     await run(saved, 'saved');
 });
+
+test('first run, opaque foreground and transparent overlay stay distinct after saving', async ({ page }, info) => {
+    const { obj, textBox, when, moveY, hide } = await import('../tools/lib/spec-dsl.mjs');
+    const { rect } = await import('../tools/lib/sprite-gen.mjs');
+    const { layoutHints, readState } = await import('../tools/lib/project-state.mjs');
+    const panel = (id, color, script) => obj(id, id, {
+        picture: rect(480, 270, color), entity: { x: 0, y: 0, scaleX: 1, scaleY: 1 }, script,
+    });
+    const spec = { objects: [
+        panel('glass', 'rgba(30,10,70,0.25)'),
+        panel('curtain', '#213254', [when.keyPressed('ArrowRight'), hide()]),
+        textBox('label', '표시', { y: 10, script: [when.sceneStart(), moveY(12)] }),
+        textBox('line', '작은 글자', { y: -60, script: [when.run(), moveY(12)] }),
+        panel('sky', '#caf1fa'),
+    ] };
+    await both(page, info, spec, async () => {
+        const hints = () => layoutHints(page, { checkLayers: true });
+        const before = await readState(page);
+        expect(before.objects.label.y).toBe(10);
+        expect(before.objects.line.y).toBe(-48);
+        const message = (await hints()).join('\n');
+        expect(message).toMatch(/curtain.*불투명.*label/);
+        expect(message).not.toMatch(/glass|sky/);
+        expect((await readState(page)).objects).toEqual(before.objects);
+        await page.keyboard.press('ArrowRight');
+        await expect.poll(async () => (await readState(page)).objects.curtain.visible).toBe(false);
+        expect(await hints()).toEqual([]);
+    });
+});

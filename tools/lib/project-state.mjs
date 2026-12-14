@@ -35,10 +35,11 @@ export async function stageShot(page, file) {
 
 // Layout can be intentional. Report measurements without changing the spec
 // or treating every off-stage transition as a broken project.
-export function layoutHints(page) {
-    return page.evaluate(() => {
+export function layoutHints(page, { checkLayers = false } = {}) {
+    return page.evaluate(checkLayers => {
         const hints = [];
-        for (const o of Entry.container.getCurrentObjects()) {
+        const objects = Entry.container.getCurrentObjects();
+        for (const o of objects) {
             const e = o.entity;
             if (o.objectType !== 'textBox' || !e.getVisible() || !e.getText()?.trim()) continue;
             const w = e.getWidth(), h = e.getHeight();
@@ -67,6 +68,62 @@ export function layoutHints(page) {
                 hints.push(`변수 ${v.name_}: 표시 영역이 무대를 벗어납니다. x ${x}, y ${y}, 폭 약 ${width}. 변수는 y가 아래로 증가합니다.`);
             }
         }
+        // Draw a single display object on a detached surface. Do not hide
+        // anything on the real stage or advance the game to measure coverage.
+        function checkBackdrop(objects) {
+            const targets = [], layers = [];
+            for (const { name, entity: e } of objects) {
+                const view = e.object;
+                if (!e.getVisible() || !view?.visible || !view.parent?.getChildIndex ||
+                    !view.draw || !view.updateContext || !view.alpha || view.mask) continue;
+                const width = e.getWidth() * Math.abs(e.getScaleX());
+                const height = e.getHeight() * Math.abs(e.getScaleY());
+                const record = { name, view, order: view.parent.getChildIndex(view) };
+                if (width >= 480 && height >= 270 && view.alpha === 1 && !view.rotation) {
+                    layers.push(record);
+                } else if ((width < 480 || height < 270) &&
+                    Math.abs(e.getX()) < 240 + width / 2 && Math.abs(e.getY()) < 135 + height / 2) {
+                    targets.push(record);
+                }
+            }
+            if (!layers.length || !targets.length) return;
+            const canvas = document.createElement('canvas');
+            canvas.width = 480;
+            canvas.height = 270;
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            if (!ctx) return;
+            const paints = (view, full) => {
+                ctx.clearRect(0, 0, 480, 270);
+                ctx.save();
+                ctx.translate(240, 135);
+                view.updateContext(ctx);
+                view.draw(ctx);
+                ctx.restore();
+                const data = ctx.getImageData(0, 0, 480, 270).data;
+                for (let i = 3; i < data.length; i += 4) {
+                    if (full && data[i] !== 255) return false;
+                    if (!full && data[i]) return true;
+                }
+                return full;
+            };
+            for (const layer of layers) {
+                const behind = targets.filter(t => t.view.parent === layer.view.parent && t.order < layer.order);
+                if (!behind.length || !paints(layer.view, true)) continue;
+                const target = behind.find(t => paints(t.view, false));
+                if (target) {
+                    hints.push(`‘${layer.name}’ 오브젝트가 무대 전체를 불투명하게 덮어 ‘${target.name}’ 오브젝트를 가립니다. 배경이라면 objects 맨 뒤로 옮기세요. 의도한 전환이면 다음 화면을 확인하세요.`);
+                    return;
+                }
+            }
+        }
+        if (checkLayers) {
+            // A foreign canvas or a different renderer can disallow reading pixels.
+            try {
+                checkBackdrop(objects);
+            } catch (error) {
+                hints.push(`가림을 측정하지 못했습니다(${error.name}). 캡처에서 레이어 순서를 확인하세요.`);
+            }
+        }
         return hints;
-    });
+    }, checkLayers);
 }

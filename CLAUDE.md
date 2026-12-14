@@ -32,6 +32,7 @@ node tools/check-project.mjs games/demo/demo_001.ent games/demo/check.mjs --roun
 
 ## 자주 틀리는 곳
 
+- 시작 버튼으로 처음 실행할 때는 `when.run()`을 쓴다. `when.sceneStart()`는 [장면을 전환할 때](knowledge/04-script-and-blocks.md#장면-전환) 실행된다.
 - 무대 가운데는 (0, 0), x는 오른쪽으로 −240~240, y는 위쪽으로 −135~135다. 낙하는 `moveY(-3)`, 위치는 `coord('self', 'x')`로 읽는다. 표시 변수는 좌표를 생략하면 자동으로 배치된다. 직접 쓸 때는 y 방향이 반대다. `displayVariable('n', '개수', { stageX: -220, stageY: 110 })`은 왼쪽 위에 놓인다.
 - `objects` 앞쪽이 위에 그려진다. 배경은 맨 뒤에 둔다. `show()`는 그 블록을 실행한 대상만 보인다. 스프라이트는 `obj`의 `stageWidth: 32`로 무대에서 보일 폭을 정할 수 있다. `textBox('label', '안녕', { x: 0, width: 220, align: 'left' })`에서 x는 상자 중심, 정렬은 상자 안의 글자 위치다. `textAlign`은 0 가운데, 1 왼쪽, 2 오른쪽이다.
 - 누르는 동안 이동하려면 `repeat.inf([if_(isPressed('ArrowLeft'), [moveX(-4)])])`를 쓴다. 한 번 누르는 동작은 `when.keyPressed('Space')`로 받는다. DSL이 숫자 키 코드로 바꾼다.

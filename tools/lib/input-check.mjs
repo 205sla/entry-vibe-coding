@@ -13,7 +13,7 @@ export async function exercise(page, scenario, dir, log) {
     async function shot(label = 'stage') {
         const file = ++shots + '-' + label.replace(/[^\p{L}\d_-]/gu, '_').slice(0, 48) + '.png';
         await stageShot(page, path.join(dir, file));
-        for (const hint of await layoutHints(page)) {
+        for (const hint of await layoutHints(page, { checkLayers: true })) {
             if (!hints.has(hint)) console.warn('⚠ ' + hint);
             hints.add(hint);
         }

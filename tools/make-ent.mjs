@@ -337,6 +337,11 @@ export function validateSpec(spec) {
         const tag = o.id ? `${oi}=${o.id}` : `${oi}`;
         checkObject(o, `objects[${tag}]`, issues);
         const threads = Array.isArray(o.script) ? o.script : [];
+        if (spec.scenes.length === 1 && !threads.some(th => th?.[0]?.type === 'when_run_button_click')) {
+            const start = threads.findIndex(th => th?.[0]?.type === 'when_scene_start');
+            if (start >= 0) issues.push({ severity: 'warning', path: `objects[${tag}].script[${start}][0]`,
+                msg: '첫 실행에서는 when.sceneStart()가 실행되지 않습니다. 처음부터 움직이려면 when.run()을 쓰세요. 장면 전환 전용이면 그대로 둡니다.' });
+        }
         threads.forEach((th, ti) =>
             (th || []).forEach((b, bi) =>
                 walkStatement(b, `objects[${tag}].script[${ti}][${bi}]`)));

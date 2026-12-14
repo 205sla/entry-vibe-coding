@@ -189,7 +189,7 @@ reg['repeat_basic']
 | `when_message_cast`        | 2 | `VALUE=1` | VALUE=신호 id (messages[*].id). **필드 문자열** |
 | `mouse_clicked`            | 1 | — | 마우스 클릭 순간 |
 | `when_object_click`        | 1 | — | 이 오브젝트 클릭 시 |
-| `when_scene_start`         | 1 | — | 장면 시작 시 |
+| `when_scene_start`         | 1 | — | [장면을 전환할 때](#장면-전환) |
 
 ### 흐름
 
@@ -285,9 +285,11 @@ reg['repeat_basic']
 
 | type | params | paramsKeyMap | 비고 |
 |------|:------:|--------------|------|
-| `when_scene_start`     | 1 | — | 트리거: 현재 오브젝트가 속한 장면이 시작될 때. 장면 전환 → 재진입 시에도 매번 fire |
+| `when_scene_start`     | 1 | — | 지정한 장면으로 전환하거나 다시 들어갈 때 실행 |
 | `start_scene`          | 2 | `VALUE=0` | 지정 장면으로 전환. **필드**: 대상 scene id (`{"__field": "play"}`) |
 | `start_neighbor_scene` | 2 | `OPERATOR=0` | next/previous 로 이동 |
+
+첫 장면에서 실행 버튼을 눌렀을 때는 `when.run()`을 쓴다. `when.sceneStart()`만 연결하면 처음에는 실행되지 않는다. 첫 실행과 재진입에 같은 초기화가 필요하면 [두 이벤트에서 같은 초기화 코드를 부른다](07-runtime-quirks.md#when_scene_start-는-시작-시-첫-장면에서-발화-안-함--start_scene-전환에서만). 전환 때만 할 일이라면 `when.sceneStart()` 하나로 충분하다.
 
 #### 장면 간 상태 전달 패턴
 
@@ -624,7 +626,7 @@ const archerTick = (tx, ty, dmg) => [
     ]),
 ];
 
-// manager 타겟팅 루프
+// 다른 장면에서 넘어온 뒤 시작하는 루프. 첫 실행부터 필요하면 when.run()을 사용한다.
 [
     when.sceneStart(),
     setThickness(2), setColor('#fbbf24'),
