@@ -1,4 +1,4 @@
-// A server per worker on an OS-assigned loopback port. No dependency on
+// A server per worker on its own loopback port. No dependency on
 // another checkout's server, shell process trees, taskkill or a fixed port.
 const { test, expect } = require('@playwright/test');
 const { localEditor } = require('../tools/lib/local-editor.js');

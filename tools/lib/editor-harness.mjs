@@ -41,8 +41,10 @@ export async function bootEditor({
     } catch (e) {
         await browser.close();
         throw new Error(
-            `editor unreachable at ${baseUrl} — start with \`npm start\` first. ` +
-            `(${e.message})`
+            `편집기를 열지 못했습니다 (${baseUrl}). ` +
+            (e.message.includes('ERR_UNSAFE_PORT')
+                ? '브라우저가 이 포트를 차단합니다. 허용된 포트로 서버와 BASE_URL을 맞추세요. '
+                : '서버 주소와 편집기 부팅 오류를 확인하세요. ') + e.message
         );
     }
 }

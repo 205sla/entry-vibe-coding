@@ -26,7 +26,7 @@
 - `npm run verify`는 `test:smoke`, `lint`, `verify:links`, `test:e2e`, `verify:runtime` 순으로 실행한다. 앞 단계가 실패하면 뒤 단계는 실행되지 않는다. [스크립트 목록](../package.json)과 [공개 CI](../.github/workflows/cold-clone.yml)를 기준으로 한다.
 - CI는 형제 저장소 없는 Windows·Ubuntu에서 Node 22, `npm ci`, 설치와 재실행, 브라우저 설치, 예제 정적 검사, `verify:setup`과 전체 검사를 실행한다. 원래 추적 파일이 바뀌거나 게임·예제 폴더에 새 결과가 생기면 실패한다. [실행 이력](https://github.com/205sla/entry-vibe-coding/actions/workflows/cold-clone.yml)에서 해당 커밋의 두 OS 결과를 확인한다.
 - [런타임 러너](../tools/run-all-verify.mjs)는 `node tools/run-all-verify.mjs --list`로 대상을 보여 준다. `--filter bounce-ball`처럼 경로 일부로 좁힐 수 있다. 기본 제한은 스크립트당 600초다. 별도 앱 또는 원본 자료가 필요한 검사는 제외 사유를 표시한다. 새로 쓴 `check.mjs`는 이 목록에 들어가지 않으므로 최종 작품에 직접 실행한다.
-- 결과는 `test-results/` 아래 `e2e`, `runtime`, `play-check`, `projects`에 실행별로 쌓인다. 기존 보고서는 과거 기록이다. 기본값은 독립 루프백 포트다. `BASE_URL`을 명시하면 기존 편집기를 쓸 수 있는 도구도 있으니 재현 시험에서는 이 값을 비운다.
+- 결과는 `test-results/` 아래 `e2e`, `runtime`, `play-check`, `projects`에 실행별로 쌓인다. 기존 보고서는 과거 기록이다. 기본 검사에서는 루프백 주소에 49152~65535 범위의 포트를 직접 열고, 다른 프로세스가 이미 쓰고 있으면 새 포트를 시도한다. 브라우저가 거부하는 4045 같은 포트가 자동으로 배정되는 문제를 피한다. `BASE_URL`을 명시하면 기존 편집기를 쓸 수 있는 도구도 있으니 재현 시험에서는 이 값을 비운다.
 - 기능 검사 중에도 진행 정지와 잘못된 상태는 실패한다. 프레임 속도는 기계별 편차가 커서 수치와 목표 미달(`PERF:`)을 남긴다. 데스크톱 성능까지 판정하려면 `VERIFY_PERF=1`로 같은 검사를 실행한다. Windows PowerShell은 `$env:VERIFY_PERF='1'` 설정 후 `npm run verify:runtime`을 실행하고 원래 환경 변수로 되돌린다. 저속 재현용 `VERIFY_CPU_THROTTLE=4`는 [게임 시계 도구](../tools/lib/verify-harness.mjs)를 쓰는 시나리오와 오디오 브라우저 검사에만 적용된다. [실시간과 게임 시간](05-host-editor.md#느린-러너에서는-시간을-게임-시계로-잰다)을 구분한다.
 
 ## 이전 검증 기록
