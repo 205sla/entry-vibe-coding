@@ -112,3 +112,22 @@ test('CLI points to the broken spec, never overwrites, and numbers concurrent bu
     const both = await Promise.all([writeNextEnt(script(), dir), writeNextEnt(script(), dir)]);
     assert.deepEqual(both.map(v => path.basename(v.outPath)).sort(), ['little card_011.ent', 'little card_012.ent']);
 });
+
+test('sprite stage dimensions are opt-in and respect the selected picture', async () => {
+    const { obj } = await dsl();
+    const { validateSpec, buildProject } = await builder();
+    const { rect } = await import('../tools/lib/sprite-gen.mjs');
+    const pictures = [rect(20, 20), { ...rect(76, 36), id: 'wide' }];
+    const make = opts => ({ objects: [obj('item', '도형', { pictures, selectedPictureId: 'wide', ...opts })] });
+    const { project } = await buildProject(make({ stageHeight: 25 }));
+    const { scaleX, scaleY, regX, regY } = project.objects[0].entity;
+    const { width, height } = pictures[1].dimension;
+    assert.equal(scaleX, 25 / height);
+    assert.equal(scaleY, scaleX);
+    assert.deepEqual([regX, regY], [width / 2, height / 2]);
+    assert.ok(validateSpec(make({ stageWidth: 0 })).some(i => i.path.endsWith('stageWidth')));
+    await assert.rejects(buildProject(make({ stageWidth: 12, entity: { scaleY: 1 } })), /scaleY/);
+    const old = make({ entity: { width: 12, height: 24 } });
+    assert.ok(validateSpec(old).some(i => i.severity === 'warning' && i.msg.includes('stageWidth')));
+    assert.equal((await buildProject(old)).project.objects[0].entity.width, 12);
+});

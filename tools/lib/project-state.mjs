@@ -5,6 +5,8 @@ export async function readState(page) {
         const position = e => ({
             x: e.getX(), y: e.getY(), visible: e.getVisible(),
             shape: e.picture?.id, text: e.getText?.(),
+            width: e.getWidth() * Math.abs(e.getScaleX()),
+            height: e.getHeight() * Math.abs(e.getScaleY()),
         });
         const variables = Entry.variableContainer.variables_;
         return {

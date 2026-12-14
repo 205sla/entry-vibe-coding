@@ -349,6 +349,19 @@ node tools/check-project.mjs examples/postcard/postcard_001.ent examples/postcar
 
 [검사기](../tools/check-project.mjs)는 자동으로 빈 루프백 포트를 잡아 편집기를 열고 **파일 열기**와 **실행**을 누른다. `--roundtrip`을 붙이면 검사 후 정지하고 **내 컴퓨터에 저장**을 누른다. 새 브라우저에서 저장본을 열어 같은 시나리오를 다시 실행한다. 매번 달라질 수 있는 순서나 좌표는 그 회차에서 다시 읽는다. 모듈의 처음 상태도 시나리오 함수 안에서 만든다.
 
+순서를 보여 주는 작품은 **플레이어에게 보인 단서**에서 입력을 구한다. 검사와 작품에 같은 정답 배열을 복사하면 시연과 실제 판정이 달라도 통과할 수 있다. 다음은 위치를 읽어 해당 버튼을 누르는 예다. 표시가 충분히 오래 보이는지 캡처도 확인한다.
+
+```js
+const seen = await observeSequence('불빛',
+    s => s.objects.light.visible ? s.objects.light.x : null,
+    s => s.num('ready') === 1);
+await expect('세 번 표시', () => seen.length === 3);
+for (const x of seen) await click(x, -62);
+await expect('완성 화면', s => s.objects.finish?.visible === true);
+```
+
+오답은 입력을 받는 시점에 내고 실제로 재시연이 시작되는지 본다. 시연 중 입력이 무시됐을 때와 구분한다. 재진입 때는 변수 외에 그림과 글자도 처음으로 돌아왔는지 확인한다. 이 도구는 약 25ms 간격으로 상태를 읽으므로 더 짧은 변화, 가림이나 실제 색은 별도 화면 검사로 확인한다.
+
 ```js
 // games/demo/check.mjs — 예시의 id와 값은 내 작품에 맞게 바꾼다.
 export default async ({ read, key, expect, always, shot }) => {
@@ -367,8 +380,9 @@ export default async ({ read, key, expect, always, shot }) => {
 
 | 도구 | 읽거나 조작하는 내용 |
 |---|---|
+| `await observeSequence('표시 순서', select, done, 10000)` | `select`가 반환하는 글자·숫자의 변화를 기록하고 `done`이 참이면 배열로 돌려준다. 연속된 같은 값은 한 번, 사이에 `null`이 있으면 따로 센다. 결과를 별도로 검사한다. |
 | `await read()` | `engine` 실행 상태, `scene` 장면 이름, `vars[id]` 원래 값, `num(id)` 숫자 변환. 빈 값·없는 id·숫자가 아닌 값은 오류다. |
-| `s.objects[id]` | 현재 장면의 `x`, `y`, `visible`, `text`, `shape`(그림 id), `clones` 배열. 다른 장면의 오브젝트는 `?.`로 확인한다. `await list(id)`는 리스트를 JS 배열로 읽으므로 첫 칸은 `[0]`이다. |
+| `s.objects[id]` | 현재 장면의 `x`, `y`, `visible`, `text`, `shape`(그림 id), `width`, `height`(배율 적용, 회전 전), `clones` 배열. 다른 장면의 오브젝트는 `?.`로 확인한다. `await list(id)`는 리스트를 JS 배열로 읽으므로 첫 칸은 `[0]`이다. |
 | `await expect('설명', s => 조건, 5000)` | 제한 시간 안에 한 번이라도 참이 되면 그때의 상태를 반환한다. 조건은 부작용 없이 동기로 참·거짓을 반환한다. |
 | `await always('설명', s => 조건, 600)` | 관찰 구간의 모든 표본에 조건이 맞아야 한다. 단위는 ms다. 두 표본 사이의 짧은 변화까지 보장하지 않는다. |
 | `await hold('Space', 150)`, `key(키, true/false)` | 실제 브라우저의 키 누르기·떼기. 엔트리 블록 안의 숫자 코드와 구별한다. |

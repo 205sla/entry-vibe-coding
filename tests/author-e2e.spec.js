@@ -252,3 +252,51 @@ test('real input can distinguish audio from mute without setting volume in the t
     }, info.outputDir, log);
     expect(log.events.filter(e => e.audio)).toHaveLength(2);
 });
+
+test('play back visible cues including a repeated position, at the requested stage size', async ({ page }, info) => {
+    const { obj, when, hide, show, wait, locateXY, setVar, changeVar } = await import('../tools/lib/spec-dsl.mjs');
+    const { rect } = await import('../tools/lib/sprite-gen.mjs');
+    const { loadFixture, saveFixture } = await import('../tools/lib/editor-harness.mjs');
+    const { exercise } = await import('../tools/lib/input-check.mjs');
+    const button = (id, x) => obj(id, id, {
+        picture: rect(56, 36, '#17628c'), stageWidth: 66, stageHeight: 45, entity: { x, y: -62 },
+        script: [when.objectClick(), changeVar(id + 'Hits', 1)],
+    });
+    const cue = obj('cue', '표시', {
+        picture: rect(36, 16, '#fd8d41'), stageWidth: 48, entity: { visible: false },
+        script: [when.keyPressed('Space'),
+            ...[-90, 90, 90].flatMap(x => [locateXY(x, 55), show(), wait(0.42), hide(), wait(0.23)]),
+            setVar('ready', 1)],
+    });
+    const spec = {
+        name: '순서와 크기',
+        variables: ['leftHits', 'rightHits', 'ready'].map(id => ({ id, name: id, visible: false, value: 0 })),
+        objects: [cue, button('left', -90), button('right', 90)],
+    };
+    const file = await make(page, info, spec);
+    const run = async (file, name) => {
+        const dir = info.outputPath(name);
+        require('node:fs').mkdirSync(dir);
+        await loadFixture(page, file, { loadSettleMs: 400 });
+        const log = { events: [] };
+        await exercise(page, async ({ hold, click, expect: check, observeSequence }) => {
+            await hold('Space', 90);
+            const seen = await observeSequence('화면의 위치', s => s.objects.cue.visible ? s.objects.cue.x : null,
+                s => s.num('ready') === 1);
+            expect(seen).toEqual([-90, 90, 90]);
+            for (const x of seen) await click(x, -62);
+            const state = await check('표시된 위치의 버튼이 반응한다',
+                s => s.num('leftHits') === 1 && s.num('rightHits') === 2);
+            const { width, height } = cue.pictures[0].dimension;
+            expect(state.objects.cue.width).toBeCloseTo(48, 1);
+            expect(state.objects.cue.height).toBeCloseTo(48 * height / width, 1);
+            expect(state.objects.right.width).toBeCloseTo(66, 1);
+            expect(state.objects.right.height).toBeCloseTo(45, 1);
+        }, dir, log);
+        expect(log.events.filter(e => e.sequence).map(e => e.value)).toEqual([-90, 90, 90]);
+        await page.evaluate(() => Entry.engine.toggleStop());
+    };
+    await run(file, 'initial');
+    const saved = await saveFixture(page, info.outputPath('saved.ent'));
+    await run(saved, 'saved');
+});

@@ -71,6 +71,26 @@ export function checkObject(object, where, issues) {
     if (object.selectedPictureId != null && !object.pictures?.some?.(p => p?.id === object.selectedPictureId)) {
         error('selectedPictureId', '이 오브젝트의 pictures에 있는 id를 지정하거나 생략하세요.');
     }
+    const { stageWidth, stageHeight } = object;
+    const entity = object.entity || {};
+    if (stageWidth != null || stageHeight != null) {
+        const key = stageWidth != null ? 'stageWidth' : 'stageHeight';
+        if (object.objectType === 'textBox') {
+            error(key, '스프라이트의 표시 크기입니다. 글상자에는 width와 height를 쓰세요.');
+        }
+        for (const size of ['stageWidth', 'stageHeight']) {
+            if (object[size] != null && (!Number.isFinite(object[size]) || object[size] <= 0)) {
+                error(size, '무대에서 보일 크기는 0보다 큰 숫자로 지정하세요.');
+            }
+        }
+        if (['scaleX', 'scaleY', 'width', 'height'].some(k => entity[k] != null)) {
+            error(key, '무대 크기를 지정했다면 entity의 width, height, scaleX, scaleY는 생략하세요.');
+        }
+    } else if (object.objectType !== 'textBox' && (entity.width != null || entity.height != null)
+        && entity.scaleX == null && entity.scaleY == null) {
+        issues.push({ path: where + '.entity', severity: 'warning',
+            msg: 'width와 height만 바꾸면 그림의 표시 크기와 기준점이 어긋날 수 있습니다. 무대에서 폭 32로 보이려면 obj 옵션에 stageWidth: 32를 두고 entity의 크기와 기준점은 생략하세요.' });
+    }
     if (object.objectType !== 'textBox') return;
     if (typeof object.text === 'object' && object.text !== null) {
         error('text', '초깃값은 글자입니다. 실행 중 값은 when.run() 다음에 writeText(getVar(id))로 쓰세요.');

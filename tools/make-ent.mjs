@@ -356,15 +356,17 @@ export function validateSpec(spec) {
 
 // -------- Project assembly ----------
 
-function makeDefaultEntity(firstPicture) {
+function makeDefaultEntity(firstPicture, { stageWidth, stageHeight }) {
     const pw = firstPicture?.dimension?.width  || 100;
     const ph = firstPicture?.dimension?.height || 100;
+    // A single requested extent preserves the aspect ratio. Explicit raw
+    // entity properties and the old 120-wide default remain available.
+    const scale = stageHeight != null && stageWidth == null ? stageHeight / ph : (stageWidth ?? 120) / pw;
     return {
         x: 0, y: 0,
         // Center the registration point (Entry uses this as the sprite's anchor).
         regX: pw / 2, regY: ph / 2,
-        // Fit sprite to stage — ~120px tall feels right for default objects.
-        scaleX: pw ? 120 / pw : 1, scaleY: ph ? 120 / pw : 1,
+        scaleX: scale, scaleY: stageHeight != null ? stageHeight / ph : scale,
         rotation: 0, direction: 90,
         width: pw, height: ph,
         font: 'undefinedpx ',
@@ -548,7 +550,7 @@ async function assemble(spec) {
             entity: Object.assign(objectType === 'textBox'
                 ? { x: 0, y: 0, regX: 0, regY: 0, width: 220, height: 40, scaleX: 1, scaleY: 1,
                     direction: 90, rotation: 0, visible: true, font: `${o.entity?.fontSize ?? 18}px NanumGothic`, textAlign: 0 }
-                : makeDefaultEntity(pictures.find(p => p.id === o.selectedPictureId) || pictures[0]), o.entity || {}),
+                : makeDefaultEntity(pictures.find(p => p.id === o.selectedPictureId) || pictures[0], o), o.entity || {}),
             lock: !!o.lock
         };
         // textBox carries a `text` field (per entrylabs/docs object-data typedef).

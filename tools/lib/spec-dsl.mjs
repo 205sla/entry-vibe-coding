@@ -521,7 +521,7 @@ export function pictureFromGen(gen, opts = {}) {
 
 // Build a sprite object spec.
 //   obj('player', '플레이어', { picture: '/path/to.svg', scene, entity, script: [...] })
-//   obj('ball',   '공',       { picture: gen.circle(15, '#3b82f6'), script })
+//   obj('ball',   '공',       { picture: gen.circle(15, '#3b82f6'), stageWidth: 26, script })
 //   obj('display','글상자',   { objectType: 'textBox', text: '안녕', entity: { font: '20px NanumGothic' }, script })
 //
 // `picture` can be:
@@ -548,10 +548,11 @@ export function obj(id, name, opts = {}) {
         objectType: opts.objectType || 'sprite',
         scene: opts.scene,
         pictures: pic ? [pic] : (opts.pictures || []),
-        entity: opts.entity || (opts.objectType === 'textBox' ? {} : { x: 0, y: 0, scaleX: 0.4, scaleY: 0.4, direction: 90 }),
+        entity: opts.entity || (opts.objectType === 'textBox' || opts.stageWidth != null || opts.stageHeight != null
+            ? {} : { x: 0, y: 0, scaleX: 0.4, scaleY: 0.4, direction: 90 }),
         script: opts.script ? [opts.script] : (opts.threads || [[]]),
     };
-    for (const key of ['text', 'sounds', 'rotateMethod', 'lock', 'selectedPictureId']) {
+    for (const key of ['text', 'sounds', 'rotateMethod', 'lock', 'selectedPictureId', 'stageWidth', 'stageHeight']) {
         if (opts[key] !== undefined) out[key] = opts[key];
     }
     return out;

@@ -43,6 +43,31 @@ export async function exercise(page, scenario, dir, log) {
         checks++;
         return last;
     }
+    // Sample the cue the player sees. No answer key or script inspection.
+    async function observeSequence(label, select, done, timeout = 10000) {
+        if (typeof select !== 'function' || typeof done !== 'function' || !Number.isFinite(timeout) || timeout < 0) {
+            throw new TypeError('observeSequence(설명, 상태 => 표시값, 상태 => 종료조건, 제한시간)');
+        }
+        const end = Date.now() + timeout, values = [];
+        let previous;
+        for (;;) {
+            const state = await read();
+            const value = select(state);
+            if (value != null && typeof value !== 'string' && !Number.isFinite(value)) {
+                throw new TypeError(label + ': 표시값은 글자나 숫자, 표시가 없을 때는 null을 반환하세요.');
+            }
+            if (value != null && previous !== value) {
+                values.push(value);
+                event({ sequence: label, value });
+            }
+            previous = value;
+            const finished = done(state);
+            if (typeof finished !== 'boolean') throw new TypeError(label + ': 종료 조건은 참·거짓을 반환해야 합니다.');
+            if (finished) return values;
+            if (Date.now() >= end) throw new Error(label + ': 제한 시간까지 본 순서 ' + JSON.stringify(values));
+            await wait(25);
+        }
+    }
     const key = async (code, down) => {
         event({ key: code, down });
         if (down) await page.keyboard.down(code);
@@ -100,7 +125,7 @@ export async function exercise(page, scenario, dir, log) {
     await page.waitForFunction(() => Entry.engine.state === 'run');
     await shot('start');
     await scenario({
-        read, wait, shot, key, move, mouse, audio,
+        read, wait, shot, key, move, mouse, audio, observeSequence,
         list: id => page.evaluate(id => {
             const list = Entry.variableContainer.lists_.find(l => l.id_ === id);
             if (!list) throw new Error('리스트 id를 확인하세요. ' + id);

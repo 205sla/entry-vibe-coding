@@ -400,9 +400,14 @@ node -e "const z=require('zlib'),f=require('fs');const{forEachTarEntry}=require(
 
 ## 오브젝트 시각 크기 기본값
 
-입력 이미지 dimension이 200×240일 때 make-ent가 emit하는 entity 기본값:
-- `regX = 100, regY = 120` (이미지 중심)
-- `scaleX = scaleY = 120/200 = 0.6` (스테이지에 120px 정도로 표시)
-- `width = 200, height = 240` (picture와 동일)
+그림의 원래 크기와 무대에서 보일 크기를 구분한다. [생성기](../tools/make-ent.mjs)가 묶은 그림의 크기를 읽어 표시 배율을 계산할 수 있다.
 
-이 값들이 "맞아야" 엔트리 편집기에서 선택 박스가 이미지 경계와 일치한다.
+```js
+obj('dot', '점', { picture: circle(20), stageWidth: 32, entity: { x: 10, y: 48 } })
+```
+
+- `stageWidth` 또는 `stageHeight` 하나를 지정하면 처음 선택한 그림의 가로세로 비율을 유지한다. 둘을 함께 쓰면 각 축의 크기를 독립적으로 정한다. 투명 여백을 포함한 회전 전 크기다.
+- 직접 제어할 때는 이 두 옵션을 빼고 `entity.scaleX`와 `entity.scaleY`를 지정한다. 반전, 애니메이션, 모양 교체 등은 원래 엔진의 배율과 기준점 규칙을 따른다. `entity.width`만 바꾸면 표시 크기와 선택 영역이 어긋날 수 있다.
+- 원본이 200×240인 경우 중심은 `regX = 100, regY = 120`이다. 크기를 따로 지정하지 않은 기본 생성기는 폭 120(배율 0.6)으로 맞춘다. 기존 `obj` 호출에서 `entity` 자체를 생략하면 호환을 위해 배율 0.4를 유지한다.
+
+[작품별 검사](05-host-editor.md#작품별-입력-검사)로 실제 크기와 캡처를 함께 확인한다.
