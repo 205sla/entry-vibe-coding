@@ -62,6 +62,9 @@ const WAVE_TYPES = [
 ];
 const TOTAL_ENEMIES = WAVE_COUNTS.reduce((a, b) => a + b, 0);
 
+// 조기 종료 때 남은 반복이 다음 웨이브나 체력, 승패 문구를 바꾸지 않게 한다.
+const stopAfterResult = () => if_(cmp(getVar('game_state'), '!=', 0), [stopRepeat()]);
+
 // 적 타입별 stat (인덱스 1=swarm, 2=tank)
 const TYPE_HP    = [25, 75];
 const TYPE_SIZE  = [35, 55];
@@ -320,6 +323,7 @@ export default {
                     writeText('타워 배치 후 [준비 완료] 클릭'),
                     setVar('hud_last_wave', 0),
                     repeat.inf([
+                        stopAfterResult(),
                         // prep 중 → 메시지 유지
                         if_(cmp(getVar('prep_done'), '==', 1), [
                             // wave_idx 변화 시에만 갱신
@@ -638,6 +642,7 @@ export default {
                     setListAt('enemy_x', getVar('next_id'), PATH_START_X),
                     setListAt('enemy_y', getVar('next_id'), PATH_Y),
                     repeat.inf([
+                        stopAfterResult(),
                         if_(cmp(valueAt('enemy_type', coord('self', 'direction')), '==', 2),
                             [ moveX(SPEED_TANK) ],
                             [ moveX(SPEED_SWARM) ],
@@ -718,8 +723,10 @@ export default {
                     ]),
                     // 웨이브 spawn 시작
                     repeat.basic(WAVE_COUNTS.length, [
+                        stopAfterResult(),
                         changeVar('wave_idx', 1),
                         repeat.basic(valueAt('wave_counts', getVar('wave_idx')), [
+                            stopAfterResult(),
                             changeVar('next_id', 1),
                             changeVar('spawn_idx', 1),
                             setVar('current_type', valueAt('wave_types', getVar('spawn_idx'))),
