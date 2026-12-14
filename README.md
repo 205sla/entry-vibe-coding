@@ -27,7 +27,7 @@ npx playwright install chromium
 npm run verify:setup
 ```
 
-`setup`은 빌드된 엔트리 엔진과 편집기 파일을 내려받습니다. 다른 저장소를 옆에 둘 필요가 없습니다. `verify:setup`은 브라우저에서 편집기를 열고 기존 예제의 공과 패들이 움직이는지 확인합니다. [다운로드·글꼴·브라우저 문제 해결](knowledge/17-cold-clone.md)
+`setup`은 빌드된 엔트리 엔진과 편집기 파일을 내려받습니다. 다른 저장소를 옆에 둘 필요가 없습니다. `verify:setup`은 이 폴더의 패키지가 `package.json`의 요구 버전에 맞는지 먼저 검사합니다. 이어서 브라우저에서 편집기를 열고 기존 예제의 공과 패들이 움직이는지 확인합니다. [다운로드·글꼴·브라우저 문제 해결](knowledge/17-cold-clone.md)
 
 직접 편집하려면 `npm start`를 실행하고 [로컬 편집기](http://localhost:3000/editor.html)에서 **파일 열기**를 누르세요. 정지한 뒤 **내 컴퓨터에 저장**으로 새 파일을 받고 다시 열어 보세요. 자동 검사는 자체 서버를 열고 닫으므로 따로 `npm start`를 실행할 필요가 없습니다.
 
@@ -46,7 +46,7 @@ node tools/check-project.mjs examples/postcard/postcard_001.ent examples/postcar
 
 | 작업 | 확인할 내용 |
 |---|---|
-| 처음 설치, 설치 복구 | `npm run verify:setup`으로 설치와 예제 조작을 확인합니다. |
+| 처음 설치, 업데이트, 설치 복구 | `npm run verify:setup`으로 설치와 예제 조작을 확인합니다. |
 | 한 작품을 만들거나 수정 | `--next`가 구조를 검사합니다. `play-check`로 움직임을 관찰하고, [작품별 검사](knowledge/05-host-editor.md#작품별-입력-검사)로 실제 입력과 결과를 대조합니다. |
 | 생성기, 호스트, 공용 도구 변경 | `npm run verify`로 구조, lint, 링크, 브라우저, 런타임 검사를 실행합니다. [전체 검사와 CI](knowledge/17-cold-clone.md#재발-방지-검사) |
 
