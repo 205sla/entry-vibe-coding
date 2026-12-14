@@ -1444,9 +1444,9 @@ else                         return left - right * Math.floor(left / right);
 
 ## 글상자 entity 를 비워두면 `fontSize` 가 **NaN** — 글자가 10px 로 쪼그라든다
 
-spec 에서 글상자 entity 를 `{ x: 0, y: 0 }` 처럼만 주면 make-ent 의 기본값이 채워진다.
-그 기본값은 **sprite 기준**이라 `font: 'undefinedpx '` 가 들어간다
-([`tools/make-ent.mjs`](../tools/make-ent.mjs) `makeDefaultEntity`).
+> 2026-12-14 정정. 아래는 **구버전 생성기**로 만든 파일의 진단 기록이다. 이제 [글상자 기본값](03-objects-and-assets.md#글상자-작성)이 적용된다.
+
+~~spec에서 위치만 주면 글상자에도 sprite용 `font: 'undefinedpx '`가 들어간다.~~
 
 sprite 에서는 이 문자열이 관례지만([03 §Entity](03-objects-and-assets.md#entity)),
 글상자에서는 **폰트 크기 파서를 그대로 통과한다**:
@@ -1473,6 +1473,8 @@ style.fontSize = `${this.getFontSize()}px`;        // → 'NaNpx'
 
 ### 처방 — 보이는 글상자는 entity 를 전부 명시
 
+~~아래 항목을 모두 직접 넣어야 한다.~~ 이전 파일을 점검할 때 참고할 전체 형태다.
+
 ```js
 entity: {
     x: 0, y: 0, regX: 0, regY: 0, scaleX: 1, scaleY: 1,
@@ -1495,8 +1497,7 @@ entity: {
 - 같은 파일 `syncModel_` — 호출 순서
   (`setScaleX` → `setLineBreak` → `setWidth` → `setHeight` → `setText` → `setTextAlign` → `setFontSize`)
 - 가드: [`tools/verify-textbox-layout.mjs`](../tools/verify-textbox-layout.mjs) §① · 픽스처 [`tests/fixtures/spec-textbox-layout.mjs`](../tests/fixtures/spec-textbox-layout.mjs) 의 `기본entity` 오브젝트가
-  **함정을 그대로 재현**한다(`entity: { x, y }` 만 준 글상자). 실측에서 `fontSize === NaN`.
-  이 단언이 깨지면 make-ent 가 고쳐진 것이니 이 문서와 [03](03-objects-and-assets.md#textbox-오브젝트) 를 함께 갱신할 것.
+  ~~이전에는 `fontSize === NaN`을 재현했다.~~ 지금은 위치만 줘도 크기 18과 배율 1이 유지되는지 검사한다.
 
 ---
 
@@ -1985,3 +1986,11 @@ repeat.inf([if_(cmp(lengthOfList('sfx_q'), '>', 0), [
 실패 예(2026-09-29): 큰 그림 위를 덮으며 움직여야 하는 작은 오브젝트를 그 그림보다 **뒤에** 넣어 그림 아래에 깔렸다(보이지 않음).
 덮는 것 → 덮이는 것 순으로 넣는다. 실행 중 순서를 바꾸는 블록은 별개이고, 붓 선의 층은
 [붓 선과 채우기 레이어](#붓-선과-채우기-레이어는-처음-만든-순서대로-쌓이고-도장은-항상-그-위다)를 본다.
+
+## 값과 순서를 확인한 실행 실험
+
+2026-12-14 · 배포본 4.0.20 [브라우저 회귀 검사](../tests/author-e2e.spec.js). 이 결과를 다른 버전이나 다른 그림의 고정 수치로 가정하지 않는다.
+
+- 0을 대입한 변수에서 문자열 `'0'`을 읽었다. 이 값은 직접 `if_` 조건에서 거짓이었고, `or_(값, bool(false))`와 `and_(값, bool(true))`에서는 참이었다. 0/1 플래그는 명시적으로 비교한다. [계산·문자 연결의 값 변환](04-script-and-blocks.md#두-값씩-계산하고-연결하기)
+- 일반 신호 전송 직후 값을 바꾸면 수신자가 바뀐 값을 볼 수 있었다. 같은 실험에서 `sendMessageWait`는 수신자가 먼저 값을 읽고 끝날 때까지 기다렸다. 수신자에 무한 반복이 있으면 기다리기가 끝나지 않을 수 있다. 복제 직전 원본을 서로 다른 위치로 옮기면 각 복제본은 생성한 위치에서 시작했다. 나중에 읽는 공용 변수와 구분한다.
+- `stretch('WIDTH', 50)`는 현재 표시 폭과 높이의 평균을 기준으로 비율을 구하고 한 축에 곱한다. 크기 24×24에서는 첫 축의 배율이 74/24다. 다음 축은 평균이 49로 달라져 99/49다. 순서를 뒤집으면 두 값이 바뀐다. [크기 계산 구현](https://github.com/entrylabs/entryjs/blob/53e121523760f15961cd14ab7cb93563a79eaab3/src/class/entity.js#L492-L517)

@@ -1,17 +1,20 @@
 // Optional integration check against an installed official Entry desktop app.
 // Usage: node tools/verify-audio-offline.mjs --entry-exe="C:/Entry/Entry.exe"
+import {runtimeDirectory} from './lib/check-output.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {_electron} from '@playwright/test';
+// Entry Desktop 2.1.35 embeds an older Electron. Keep its driver separate
+// from the browser used for web authoring. See knowledge/15-audio-verification.md.
+import {_electron} from 'playwright-entry-desktop';
 import {exerciseAudioFixture,assertAudioFixture} from './lib/audio-harness.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const exe=process.argv.find(a=>a.startsWith('--entry-exe='))?.slice(12)||process.env.ENTRY_EXE;
 if(!exe||!fs.existsSync(exe))throw new Error('Pass --entry-exe=<installed Entry executable>');
 const file=path.join(root,'games/audio-check/audio-check_003.ent');
-const output=path.join(root,'games/audio-check/verification-offline.json');
+const output=path.join(runtimeDirectory('audio-check'),'verification-offline.json');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'entry-audio-check-'));
 const profile=path.join(temp,'userData'),appData=path.join(temp,'appData');
 fs.mkdirSync(profile);fs.mkdirSync(appData);
@@ -55,5 +58,6 @@ try{
  // Keep diagnostics without persisting the user's home or random temp path.
  const json=JSON.stringify(report,null,2).replaceAll(temp.replaceAll('\\','/'),'<isolated-profile>').replaceAll(temp.replaceAll('\\','\\\\'),'<isolated-profile>');
  fs.writeFileSync(output,json+'\n');
+ console.log('Report:',path.relative(root,output));
  console.log(JSON.stringify({passed:report.passed,error:report.error,app:report.app,cases:report.audio?.cases.map(c=>({phase:c.phase,signal:c.signal,state:c.runtime.calls.at(-1)?.state}))},null,2));
 }

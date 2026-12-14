@@ -1,3 +1,4 @@
+import {runtimeDirectory} from '../../tools/lib/check-output.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -5,8 +6,9 @@ import {fileURLToPath} from 'node:url';
 import {chromium} from '@playwright/test';
 import {loadFixture} from '../../tools/lib/editor-harness.mjs';
 import {exerciseAudioFixture,assertAudioFixture} from '../../tools/lib/audio-harness.mjs';
+const output=runtimeDirectory('audio-check');
 const dir=path.dirname(fileURLToPath(import.meta.url));
-const args=process.argv.slice(2),out=args.find(a=>a.startsWith('--out='))?.slice(6)||path.join(dir,'verification.json');
+const args=process.argv.slice(2),out=args.find(a=>a.startsWith('--out='))?.slice(6)||path.join(output,'verification.json');
 const file=path.join(dir,'audio-check_003.ent');
 const report={date:new Date().toISOString(),file:path.basename(file),sha256:crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'),pageErrors:[]};
 const browser=await chromium.launch(fs.existsSync(chromium.executablePath())?{}:{channel:'chrome'});
@@ -19,7 +21,7 @@ try{
  report.audio=await exerciseAudioFixture(page);
  await page.evaluate(()=>Entry.engine.toggleRun());
  await page.waitForTimeout(200);
- await page.locator('#entryCanvas').screenshot({path:path.join(dir,'audio-check.png')});
+ await page.locator('#entryCanvas').screenshot({path:path.join(output,'audio-check.png')});
  await page.evaluate(()=>Entry.engine.toggleStop());
  assertAudioFixture(report.audio);
  if(report.pageErrors.length)throw new Error(report.pageErrors.join('\n'));

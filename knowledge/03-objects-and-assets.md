@@ -54,31 +54,26 @@
 문구가 길어졌다면 [크기 블록의 실제 단위](07-runtime-quirks.md#크기-정하기는-퍼센트가-아니다)와
 줄바꿈 높이를 함께 확인한다. 폰트만 줄이면 뒤의 크기 블록이 다시 확대할 수 있다.
 
-make-ent 로 새로 만들 때는 DSL 이 둘 다 채워주므로 문제가 없다. **기존 작품을 외과적으로
-수정할 때** 걸린다.
+새 작품의 spec에서는 `textBox(id, 문구, 옵션)` 또는 `object.text`로 시작한다. 기존 파일에 `entity.text`가 따로 있다면 두 값이 어긋나지 않게 확인한다.
+
 - `sprite.pictures`는 보통 비어있거나 무시됨
 - `entity.bgColor` 는 hex(`'#xxxxxx'`) 일 때만 사각 전체 클릭 — 투명이면 글자(glyph) 픽셀만 hit. 자세한 건 [`07-runtime-quirks.md` textBox 클릭 영역](07-runtime-quirks.md#textbox-클릭-영역--bgcolor-에-따라-사각-전체-vs-glyph-픽셀만)
 - 썸네일은 `text_icon_ko.svg` / `text_icon.svg` 자동 사용 ([`object.js:240-243`](https://github.com/entrylabs/entryjs/blob/53e121523760f15961cd14ab7cb93563a79eaab3/src/class/object.js#L240))
 
-#### ⚠️ 보이는 글상자는 entity 를 **전부** 명시한다
+#### 글상자 작성
 
-`entity` 를 `{ x, y }` 만 주면 make-ent 가 **sprite 기본값**으로 채운다. 그 안의
-`font: "undefinedpx "` 가 글상자에서는 `parseFloat` → **`fontSize` NaN** 이 되어
-글자가 브라우저 기본 10px 로 쪼그라든다. 에러도 경고도 없다.
-전체 메커니즘: [`07` §글상자 entity fontSize NaN](07-runtime-quirks.md#글상자-entity-를-비워두면-fontsize-가-nan--글자가-10px-로-쪼그라든다).
+```js
+import { textBox } from '../../tools/lib/spec-dsl.mjs';
+const title = textBox('title', '오늘의 이야기', {
+    x: 0, y: 85, width: 230, height: 36, align: 'left', fontSize: 20,
+    entity: { colour: '#0c2433', bgColor: '#e0f2fe' },
+});
+```
 
-| 필드 | 왜 필요한가 |
-|------|-------------|
-| `font` + `fontSize` | 둘 다. `font` 만 주면 `syncModel_` 이 파싱값으로 되돌아간다 |
-| `lineBreak` | `true` 여야 줄바꿈이 생긴다. `false` 면 한 줄로 화면 밖까지 뻗는다 |
-| `width`, `height` | `lineBreak: true` 일 때 접는 폭 / **넘는 줄은 그리지 않고 버린다** |
-| `textAlign` | **0 = 가운데**, 1 = 왼쪽, 2 = 오른쪽 (1 을 가운데로 착각하기 쉽다) |
-| `scaleX`, `scaleY` | `1` 로. 기본값 1.2 가 들어가면 폰트만 확대돼 접는 폭과 어긋난다 |
-| `colour`, `bgColor` | 무대 기본 배경은 흰색이다 |
-| `visible` | `hide()` 로 숨길 오브젝트는 **여기서도 `false`** — 첫 프레임에 이름이 번쩍인다 |
-
-정렬 규칙(`entity.x` 가 가운데 기준, `regX/regY` 강제 0)은
-[`07` §textBox 정렬](07-runtime-quirks.md#textbox-정렬--regxregy-강제-0-가운데는-textalign0-1-아님).
+- `x`와 `y`는 상자 중심이다. 같은 위치와 폭이라도 `align`을 `'center'`, `'left'`, `'right'`로 바꾸면 **안의 글자**만 움직인다. 원시 `entity.textAlign`은 각각 **0, 1, 2**다. 왼쪽을 의도했다면 1을 유지한다. 둘을 함께 적을 때 값이 다르면 오류다.
+- `textBox`는 기본 폭 220, 높이 40, `lineBreak: true`다. 원시 글상자도 `make-ent`가 글꼴을 채운다. 기본은 `18px NanumGothic`과 배율 1이다. 폰트 이름은 `fontFamily`, 원시 값은 `entity.font`로 지정한다. 실제 서체와 글자 폭은 설치 환경에 따라 다를 수 있다. [옛 파일의 잘못된 글꼴](07-runtime-quirks.md#글상자-entity-를-비워두면-fontsize-가-nan--글자가-10px-로-쪼그라든다)
+- 폭·높이를 고정하면 공백이 있는 긴 문장을 접는다. 줄 높이가 상자 높이를 넘으면 글이 넘치거나 잘릴 수 있다. 한 줄씩 직접 보면서 폭·높이·글꼴을 조절한다. `getText()`가 전문을 돌려줘도 다 보인다는 뜻은 아니다. 숨긴 오브젝트는 첫 프레임에도 숨길지 확인한다.
+- [렌더링 회귀 검사](../tests/author-e2e.spec.js)는 폭 220에 짧은 한글과 긴 한글을 배치한다. 정렬별로 같은 상자 좌표에서 무대 픽셀의 중심 또는 좌우 끝을 재고, 글자 높이와 저장본까지 확인한다. 편집 핸들이 글자를 가릴 수 있어 실행 화면에서 잰다.
 
 make-ent 는 `objectType: "textBox"` + `text` 필드를 자동 emit (sprite 와 달리 picture 불필요).
 DSL `obj()` 는 `text`, `entity.bgColor` 등을 그대로 통과 — 사용 예: [`tests/fixtures/spec-name-loop.mjs`](../tests/fixtures/spec-name-loop.mjs).
@@ -123,7 +118,7 @@ JSON.stringify 결과는 키 순서에 의존하지 않고 엔진도 순서 체�
 | `direction` | 진행 방향(도). `90` = 오른쪽 |
 | `rotation` | 시각적 회전(도) |
 | `width`, `height` | **첫 picture의 dimension과 일치시킬 것** — 맞추지 않으면 히트박스·스케일 계산에서 어긋남 |
-| `font` | sprite는 **`"undefinedpx "`** 문자열 (엔트리 관례 — 없으면 런타임 경고). ⚠️ **글상자에 이 값이 가면 `fontSize` 가 NaN 이 되어 글자가 10px 로 쪼그라든다** — 글상자는 `"16px NanumGothic"` 처럼 실제 값 + `fontSize` 를 함께 준다 ([07](07-runtime-quirks.md#글상자-entity-를-비워두면-fontsize-가-nan--글자가-10px-로-쪼그라든다)) |
+| `font` | sprite는 **`"undefinedpx "`** 문자열 (엔트리 관례 — 없으면 런타임 경고). ⚠️ **글상자에 이 값이 가면 `fontSize` 가 NaN 이 되어 글자가 10px 로 쪼그라든다** — 글상자는 `"16px NanumGothic"` 처럼 실제 글꼴을 지정한다 ([07](07-runtime-quirks.md#글상자-entity-를-비워두면-fontsize-가-nan--글자가-10px-로-쪼그라든다)) |
 | `visible` | 무대 표시 |
 
 **글상자 전용 필드** (sprite 에는 없음): `text`, `fontSize`, `lineBreak`, `textAlign`,
@@ -146,6 +141,9 @@ JSON.stringify 결과는 키 순서에 의존하지 않고 엔진도 순서 체�
 ```
 
 ### 이 저장소가 생성하는 Picture
+
+그림 id를 생략하면 생성기가 이 작품의 명시된 id와 앞서 만든 id를 피해서 발급한다. 같은 오브젝트 안에서 id를 중복 지정하거나 `selectedPictureId`가 해당 모양 목록에 없으면 정적 검사에서 중단한다. 명시적으로 모양을 바꾸는 코드에서는 해당 그림의 id를 유지한다. 같은 이미지 파일을 여러 번 써도 각 모양의 id와 파일 내용의 해시는 따로 관리한다. [자동 발급 및 초기 모양 검사](../tests/author.test.js)
+
 
 1. **현재 생성기는 `imageType: "png"`를 출력한다.** `lib/asset-bundler.js`가 이미지를 PNG로 변환하는 정책이며, 모든 외부 `.ent`의 형식 제약은 아니다.
 2. **`thumbUrl` 필드를 쓰지 않는다.** Entry의 `updateThumbnailView`
@@ -262,7 +260,7 @@ A 의 자산은 사실상 B 의 산출물을 동결한 것 — `build-game-asset
 
 ### 이미지 생성 도구가 없는 환경의 SVG 제작
 
-**이미지 생성 도구가 없는 Claude Code 등의 환경은 이 절차를 기본으로 사용한다.**
+그림 생성 도구를 쓸 수 없거나 벡터 그림이 어울리면 이 방법으로 진행한다.
 에이전트가 SVG 코드를 작성하고 기존 빌더가 PNG로 변환하므로 이미지 생성 API나 배경 제거 도구가
 필요 없다. 도구가 없다는 이유로 기존 에셋만 사용하거나 요청된 캐릭터·배경 제작을 생략하지 않는다.
 
@@ -313,10 +311,7 @@ SVG는 `svgString`으로 바로 연결하므로 PNG 전용 `import-image-asset.m
 
 ### AI 이미지 생성과 투명 오브젝트
 
-현재 에이전트에 이미지 생성 도구가 제공되면, 제작 중 필요한 캐릭터·아이템·배경을 직접 생성하여
-사용한다. **에이전트의 제작 절차**이며 오프라인 편집기 자체에 이미지 생성 API가 탑재되는 것은 아니다.
-도구의 사용 가능 여부는 매 작업의 도구 목록에서 확인한다. 단순 도형이나 기존 벡터 스타일의 확장은
-위 SVG 도구를 사용하고, 일러스트가 필요한 자산은 이미지 생성 도구를 사용한다.
+직접 그린 SVG, 허용된 기존 그림, 이미지 생성 도구를 작품에 맞게 고른다. 아래는 이미지 생성을 선택했을 때의 절차다. 오프라인 편집기 자체에는 이미지 생성 API가 없다.
 
 1. 필요한 오브젝트, 시점, 크기, 스타일을 게임 설계에서 정한다. 한 오브젝트씩 생성하며
    애니메이션은 프레임마다 캔버스 크기·중심·시점·비율을 맞춘다.
@@ -405,9 +400,14 @@ node -e "const z=require('zlib'),f=require('fs');const{forEachTarEntry}=require(
 
 ## 오브젝트 시각 크기 기본값
 
-입력 이미지 dimension이 200×240일 때 make-ent가 emit하는 entity 기본값:
-- `regX = 100, regY = 120` (이미지 중심)
-- `scaleX = scaleY = 120/200 = 0.6` (스테이지에 120px 정도로 표시)
-- `width = 200, height = 240` (picture와 동일)
+그림의 원래 크기와 무대에서 보일 크기를 구분한다. [생성기](../tools/make-ent.mjs)가 묶은 그림의 크기를 읽어 표시 배율을 계산할 수 있다.
 
-이 값들이 "맞아야" 엔트리 편집기에서 선택 박스가 이미지 경계와 일치한다.
+```js
+obj('dot', '점', { picture: circle(20), stageWidth: 32, entity: { x: 10, y: 48 } })
+```
+
+- `stageWidth` 또는 `stageHeight` 하나를 지정하면 처음 선택한 그림의 가로세로 비율을 유지한다. 둘을 함께 쓰면 각 축의 크기를 독립적으로 정한다. 투명 여백을 포함한 회전 전 크기다.
+- 직접 제어할 때는 이 두 옵션을 빼고 `entity.scaleX`와 `entity.scaleY`를 지정한다. 반전, 애니메이션, 모양 교체 등은 원래 엔진의 배율과 기준점 규칙을 따른다. `entity.width`만 바꾸면 표시 크기와 선택 영역이 어긋날 수 있다.
+- 원본이 200×240인 경우 중심은 `regX = 100, regY = 120`이다. 크기를 따로 지정하지 않은 기본 생성기는 폭 120(배율 0.6)으로 맞춘다. 기존 `obj` 호출에서 `entity` 자체를 생략하면 호환을 위해 배율 0.4를 유지한다.
+
+[작품별 검사](05-host-editor.md#작품별-입력-검사)로 실제 크기와 캡처를 함께 확인한다.

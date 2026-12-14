@@ -3,11 +3,11 @@
   "variables": [
     { "id": "tail_n",      "name": "n",                   "value": "30",
       "variableType": "slide", "minValue": 0, "maxValue": 50,
-      "visible": true,  "x": -220, "y": 130 },
-    { "id": "tail_result", "name": "결과(꼬리재귀)",       "value": "0", "visible": true,  "x": -220, "y": 100 },
-    { "id": "iter_result", "name": "결과(반복)",           "value": "0", "visible": true,  "x": -220, "y":  70 },
-    { "id": "tail_ms",     "name": "꼬리재귀 ms",          "value": "0", "visible": true,  "x":   60, "y": 130 },
-    { "id": "iter_ms",     "name": "반복 ms",              "value": "0", "visible": true,  "x":   60, "y": 100 },
+      "visible": true,  "x": -220, "y": -110 },
+    { "id": "tail_result", "name": "결과(꼬리재귀)",       "value": "0", "visible": true,  "x": -220, "y": -60 },
+    { "id": "iter_result", "name": "결과(반복)",           "value": "0", "visible": true,  "x": -220, "y": -30 },
+    { "id": "tail_ms",     "name": "꼬리재귀 ms",          "value": "0", "visible": true,  "x":   60, "y": -110 },
+    { "id": "iter_ms",     "name": "반복 ms",              "value": "0", "visible": true,  "x":   60, "y": -60 },
 
     { "id": "ret",         "name": "ret",                  "value": "0", "visible": false },
     { "id": "fib_a",       "name": "fib_a",                "value": "0", "visible": false },

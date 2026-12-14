@@ -1,5 +1,5 @@
 // Actual native sound blocks must produce output, including after .ent export.
-const {test,expect}=require('@playwright/test');
+const {test,expect}=require('./editor-test');
 const fs=require('node:fs');
 const path=require('node:path');
 const crypto=require('node:crypto');
@@ -15,6 +15,12 @@ const audioHashes=file=>{
 };
 
 test('WAV and MP3 native blocks emit audio; mute is silent; export preserves both sounds',async({page},testInfo)=>{
+ const throttle=Number(process.env.VERIFY_CPU_THROTTLE);
+ if(throttle>1){
+  const cdp=await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate',{rate:throttle});
+ }
+ test.slow(); // Two opens, two decodes, six playback windows and export.
  const {exerciseAudioFixture,assertAudioFixture}=await import('../tools/lib/audio-harness.mjs');
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));

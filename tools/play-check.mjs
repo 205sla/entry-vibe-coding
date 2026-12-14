@@ -1,20 +1,22 @@
 #!/usr/bin/env node
-// Zero-authoring runtime check (L4 minimum) — no verify.mjs needed.
+// Short runtime observation. Use check-project or a dedicated scenario for rules.
 //
 //   node tools/play-check.mjs games/<name>/<name>_001.ent
 //
-// Loads the .ent into the offline editor (starts server.js if nothing answers
-// on BASE_URL), presses ▶, and reports what actually happens:
+// Loads the .ent into the offline editor (private loopback port by default), presses ▶, and reports what actually happens:
 //   - 2 s untouched: how each object moves, which variables/texts/shapes change
 //   - shown objects that add no pixel to the stage (covered by a layer above)
 //   - text boxes that lie mostly off the stage (their text is cut off)
-//   - every key the first scene listens for (arrows + space when none): held 0.6 s,
+//   - every key the first scene listens for: held 0.6 s,
 //     compared with an untouched run of the same length (Math.random is seeded
 //     identically, so random spawns do not count as a key effect)
 //   - a stage screenshot for a visual look
 // It does not judge game rules — compare the report with what the game should do.
-// Exit 1 on load failure, page errors, key fields that are not key codes, shown
-// objects that are never drawn, or when no first-scene key changes anything.
+// Exit 1 on load failure, page errors or invalid key fields. --strict also fails
+// on covered objects and when no first-scene key has an observable effect.
+import { outputDirectory } from './lib/check-output.mjs';
+import { localEditor } from './lib/local-editor.js';
+import { stageShot, layoutHints } from './lib/project-state.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { bootEditor, loadFixture } from './lib/editor-harness.mjs';
@@ -23,10 +25,10 @@ import { startEditorServer, stopChild } from './run-all-verify.mjs';
 
 const file = process.argv[2];
 if (!file || !fs.existsSync(file)) {
-    console.error('usage: node tools/play-check.mjs <file.ent>');
+    console.error('usage: node tools/play-check.mjs <file.ent> [--strict]');
     process.exit(2);
 }
-const baseURL = process.env.BASE_URL || 'http://localhost:3000';
+const strict = process.argv.slice(3).includes('--strict');
 const JUMP = 40;  // a move this long between ~10 ms samples is a teleport (respawn, locateXY)
 const KEY_LABEL = { 37: '←', 38: '↑', 39: '→', 40: '↓', 32: '스페이스', 13: '엔터', 27: 'Esc' };
 const keyLabel = (code) => KEY_LABEL[code] || (code >= 65 && code <= 90 ? String.fromCharCode(code) : '키 ' + code);
@@ -41,12 +43,6 @@ function snapshot(page) {
                 shape: e.picture?.name, text: o.objectType === 'textBox' ? e.getText() : undefined,
                 clones: (o.clonedEntities || []).length,
             };
-            if (o.objectType === 'textBox') {
-                // Share of the text box that lies on the stage (x -240~240, y -135~135).
-                const w = e.getWidth() * Math.abs(e.getScaleX()), h = e.getHeight() * Math.abs(e.getScaleY());
-                const span = (c, half, lim) => Math.max(0, Math.min(c + half, lim) - Math.max(c - half, -lim));
-                out.objects[o.id].onStage = w && h ? span(e.getX(), w / 2, 240) * span(e.getY(), h / 2, 135) / (w * h) : 1;
-            }
         }
         for (const v of Entry.variableContainer.variables_) out.vars[v.name_] = String(v.getValue());
         for (const l of Entry.variableContainer.lists_) out.vars['리스트 ' + l.name_] = (l.array_ || []).length + '칸';
@@ -242,10 +238,11 @@ function findCovered(page) {
 // Playwright would otherwise close the browser and exit on its own SIGINT handler
 // before the editor server this script started is stopped.
 const QUIET_SIGNALS = { handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false };
-let server, browser, failed = false;
+let server, editor, browser, failed = false;
 const cleanup = async () => {
     await browser?.close().catch(() => {});
     await stopChild(server);
+    await editor?.close();
 };
 for (const signal of ['SIGINT', 'SIGTERM']) {
     process.once(signal, () => { void cleanup().finally(() => process.exit(130)); });
@@ -258,9 +255,10 @@ try {
         console.error('Chromium 을 띄울 수 없다 — `npx playwright install chromium` 을 먼저 실행한다.\n' + e.message.split('\n')[0]);
         process.exit(2);
     }
-    server = await startEditorServer(baseURL, (spawned) => { server = spawned; });
+    if (process.env.BASE_URL) server = await startEditorServer(process.env.BASE_URL, (spawned) => { server = spawned; });
+    else editor = await localEditor();
     let page, pageErrors;
-    ({ browser, page, pageErrors } = await bootEditor({ baseUrl: baseURL, launchOptions: QUIET_SIGNALS }));
+    ({ browser, page, pageErrors } = await bootEditor({ baseUrl: editor?.url || process.env.BASE_URL, launchOptions: QUIET_SIGNALS }));
     await loadFixture(page, path.resolve(file));
 
     const keys = await page.evaluate(() => {
@@ -295,25 +293,16 @@ try {
     console.log(idleLines.length ? idleLines.map(s => '  ' + s).join('\n') : '  아무 변화 없음');
     const texts = Object.values(idle.last.objects).filter(o => o.visible && o.text !== undefined && o.text.trim());
     if (texts.length) console.log('  지금 화면의 글: ' + texts.map(o => `${o.name} "${o.text}"`).join(', '));
-    for (const o of texts.filter(t => t.onStage < 0.5)) {
-        console.log(`⚠ 글상자 ${o.name}: ${Math.round((1 - o.onStage) * 100)}%가 무대 밖이라 글이 잘린다 `
-            + `(중심 x ${Math.round(o.x)}, y ${Math.round(o.y)} — 무대 x -240~240, y -135~135).`);
-    }
+    for (const hint of await layoutHints(page)) console.log('⚠ ' + hint);
     for (const c of await findCovered(page) || []) {
-        failed = true;
-        console.log(`✗ ${c.name}: 보이는 상태인데 ${c.by.join('·')}에 완전히 가려져 화면에 안 나온다 — `
+        if (strict) failed = true;
+        console.log(`${strict ? '✗' : '⚠'} ${c.name}: 보이는 상태인데 ${c.by.join('·')}에 완전히 가려져 화면에 안 나온다 — `
             + 'objects 배열은 앞쪽이 위 레이어다(배경은 맨 뒤에). 일부러 겹쳐 숨긴 것이면 무시한다.');
     }
 
-    const shotDir = path.resolve('test-results/play-check');
-    fs.mkdirSync(shotDir, { recursive: true });
+    const shotDir = outputDirectory('play-check');
     const shot = path.join(shotDir, path.basename(file, '.ent') + '.png');
-    const canvas = await page.evaluate(() => {
-        const c = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
-        const r = c.getBoundingClientRect();
-        return { x: r.x, y: r.y, width: r.width, height: r.height };
-    });
-    await page.screenshot({ path: shot, clip: canvas });
+    await stageShot(page, shot);
 
     const badKeys = keys.filter(k => !/^\d+$/.test(k.raw));
     for (const k of badKeys) {
@@ -327,8 +316,7 @@ try {
     const usable = keys.filter(k => k.code && k.here);
     const later = keys.filter(k => k.code && !k.here);
     if (later.length) console.log(`\n다른 장면에서만 쓰는 키: ${later.map(k => keyLabel(k.key)).join(' ')} (첫 장면에서는 누르지 않는다)`);
-    const tested = usable.length ? usable : keys.length ? [] : [37, 39, 38, 40, 32].map(key => ({ key, unused: true }));
-    const FALLBACK = { 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown', 32: 'Space' };
+    if (!keys.length) console.log('\n키 블록이 없습니다. 마우스·시간·장면 조건은 작품별로 검사하세요.');
     let deadKeys = 0, deadInObject = 0;
     const drifting = stateDiff(idle.first, idle.last, '', '').map(d => d.id);
     const stepKeys = [];
@@ -342,17 +330,17 @@ try {
         console.log(title);
         let dead = 0;
         deadInObject = 0;
-        for (const k of tested) {
-            const code = k.code || FALLBACK[k.key];
+        for (const k of usable) {
+            const code = k.code;
             const lines = keyEffect(await playWindow(page, 600, code, delay), baseline, noise);
-            if (!lines.length && !k.unused) { dead++; if (k.inObject) deadInObject++; }
-            console.log(`  ${keyLabel(k.key)}: ${lines.length ? lines.join(' / ') : k.unused ? '반응 없음' : '⚠ 반응 없음'}`);
-            if (!k.unused && !k.held && lines.some(l => l.includes('이동 (초당')) && !stepKeys.includes(keyLabel(k.key))) stepKeys.push(keyLabel(k.key));
+            if (!lines.length) { dead++; if (k.inObject) deadInObject++; }
+            console.log(`  ${keyLabel(k.key)}: ${lines.length ? lines.join(' / ') : '관측 시간에 변화 없음'}`);
+            if (!k.held && lines.some(l => l.includes('이동 (초당')) && !stepKeys.includes(keyLabel(k.key))) stepKeys.push(keyLabel(k.key));
         }
         return dead;
     }
-    if (tested.length) {
-        deadKeys = await pressKeys(300, usable.length ? '\n키를 0.6초 누르고 있을 때 (가만히 둘 때와 다른 점):' : '\n키를 쓰는 블록이 없다 — 방향키·스페이스만 눌러 본다:');
+    if (usable.length) {
+        deadKeys = await pressKeys(300, '\n키를 0.6초 누르고 있을 때 (가만히 둘 때와 다른 점):');
         // Keys may be ignored during an intro, a pattern display and so on — try later once.
         if (usable.length && deadKeys === usable.length) {
             deadKeys = await pressKeys(3000, '\n처음에는 반응이 없어 실행 3초 뒤에 다시 눌러 본다:');
@@ -365,9 +353,9 @@ try {
     }
     // Keys that live only in functions may belong to a later scene, so they alone never fail the run.
     if (usable.length && deadKeys === usable.length && deadInObject > 0) {
-        failed = true;
-        console.log('\n✗ 이 작품이 쓰는 키를 모두 눌러 봤지만 아무것도 바뀌지 않았다 — 키 블록·조건·좌표를 확인한다. '
-            + '안내 화면처럼 3초 넘게 일부러 키를 막는 작품이면 verify.mjs 로 그 상태를 만든 뒤 확인한다.');
+        if (strict) failed = true;
+        console.log('\n' + (strict ? '✗ ' : '⚠ ') + '이 작품이 쓰는 키를 모두 눌러 봤지만 아무것도 바뀌지 않았다 — 키 블록·조건·좌표를 확인한다. '
+            + '안내 화면처럼 3초 넘게 일부러 키를 막는 작품이면 check-project.mjs 또는 verify.mjs 로 해당 상황에 진입해 확인한다.');
     } else if (deadKeys) {
         console.log(`\n⚠ 반응 없는 키 ${deadKeys}개 — 게임 오버 뒤 재시작처럼 특정 상태에서만 쓰는 키가 아니라면 확인한다.`);
     }
@@ -377,7 +365,7 @@ try {
     }
     console.log(`\n무대 스크린샷: ${path.relative(process.cwd(), shot)}`);
     console.log('좌표: x 는 오른쪽이 +, y 는 위쪽이 + (무대 x -240~240, y -135~135).');
-    console.log(failed ? '\n[play-check] FAIL' : '\n[play-check] 완료 — 위 보고가 만들려던 게임과 맞는지 비교한다.');
+    console.log(failed ? '\n[play-check] FAIL' : '\n[play-check] 관찰 완료 — 점수·종료 등 개별 규칙은 판정하지 않았습니다. 실제 입력으로 별도 검사하세요.');
 } catch (e) {
     failed = true;
     console.error('[play-check] ' + e.message);

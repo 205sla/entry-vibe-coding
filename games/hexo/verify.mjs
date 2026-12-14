@@ -16,6 +16,7 @@
 //
 // 사전 조건: npm start (또는 run-all-verify 가 서버 자동 기동).
 
+import { runtimeDirectory } from '../../tools/lib/check-output.mjs';
 import path from 'node:path';
 import url from 'node:url';
 import { bootEditor, loadFixture } from '../../tools/lib/editor-harness.mjs';
@@ -25,6 +26,7 @@ import {
 } from '../../tools/lib/verify-harness.mjs';
 import { hexLayout, hexBoard } from '../../tools/lib/sprite-gen.mjs';
 
+const output = runtimeDirectory('hexo');
 const __dirname = path.dirname(url.fileURLToPath(import.meta.url));
 const FIXTURE = path.resolve(__dirname, 'hexo_009.ent');
 
@@ -85,8 +87,8 @@ async function shot(name) {
         return { x: b.x, y: b.y, width: b.width, height: b.height };
     });
     await page.screenshot(box
-        ? { path: path.join(__dirname, name), clip: box }
-        : { path: path.join(__dirname, name) });
+        ? { path: path.join(output, name), clip: box }
+        : { path: path.join(output, name) });
     console.log('  📸', name);
 }
 

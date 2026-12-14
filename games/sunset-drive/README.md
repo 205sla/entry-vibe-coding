@@ -100,6 +100,8 @@ npm `@entrylabs/entry` 4.0.20 엔진입니다.
 
 ## 다시 만들거나 검증하기
 
+새 검사 결과는 [실행별 폴더](../../knowledge/17-cold-clone.md#재발-방지-검사)에 저장합니다.
+
 클론한 저장소 루트(`package.json` 이 있는 폴더)에서 실행합니다. 소리 합성에는 `ffmpeg`가 필요합니다.
 
 ```powershell
@@ -126,7 +128,7 @@ node games/sunset-drive/verify.mjs
 | [audio.mjs](audio.mjs) | 음악·엔진·효과음 합성기 |
 | [build.mjs](build.mjs) | 소리 합성 → MP3 → 번호별 `.ent` 빌드 |
 | [verify.mjs](verify.mjs) | L4 런타임 검증(키 입력만, 시나리오별 새 브라우저) |
-| [verification.json](verification.json) | 최신 검증 기록 |
+| [verification.json](verification.json) | 제작 당시 검증 기록 |
 | `spike/` | 성능 측정·렌더러 시제품(작품에 포함되지 않음) |
 
 완성본은 `sunset-drive_002.ent`입니다. 타이어 연기·연석 진동·타이틀 기록 표시를 넣기 전 판(`_001`, 당시 검증 58/58)은

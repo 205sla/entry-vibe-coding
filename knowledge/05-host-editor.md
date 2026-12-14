@@ -339,9 +339,75 @@ if (assets.length) throw new Error(`에셋 ${assets.length}개 — 콘솔 붙여
 설치·복구·작품별 검증은 [소리 검증 정본](15-audio-verification.md)을 따른다.
 파일명이나 콘솔 오류 0만으로 재생 성공을 판단하지 않는다.
 
+## 작품별 입력 검사
+
+[엽서 예제](../examples/postcard/spec.mjs) 옆의 [검사 파일](../examples/postcard/check.mjs)은 사용자의 요청을 **입력 → 관찰할 변화 → 유지할 조건**으로 나눈다. 명령은 저장소 루트에서 실행한다. 실제로 만든 번호와 직접 작성한 검사 경로를 쓴다.
+
+```sh
+node tools/check-project.mjs examples/postcard/postcard_001.ent examples/postcard/check.mjs --roundtrip
+```
+
+[검사기](../tools/check-project.mjs)는 자동으로 빈 루프백 포트를 잡아 편집기를 열고 **파일 열기**와 **실행**을 누른다. `--roundtrip`을 붙이면 검사 후 정지하고 **내 컴퓨터에 저장**을 누른다. 새 브라우저에서 저장본을 열어 같은 시나리오를 다시 실행한다. 매번 달라질 수 있는 순서나 좌표는 그 회차에서 다시 읽는다. 모듈의 처음 상태도 시나리오 함수 안에서 만든다.
+
+순서를 보여 주는 작품은 **플레이어에게 보인 단서**에서 입력을 구한다. 검사와 작품에 같은 정답 배열을 복사하면 시연과 실제 판정이 달라도 통과할 수 있다. 다음은 위치를 읽어 해당 버튼을 누르는 예다. 표시가 충분히 오래 보이는지 캡처도 확인한다.
+
+```js
+const seen = await observeSequence('불빛',
+    s => s.objects.light.visible ? s.objects.light.x : null,
+    s => s.num('ready') === 1);
+await expect('세 번 표시', () => seen.length === 3);
+for (const x of seen) await click(x, -62);
+await expect('완성 화면', s => s.objects.finish?.visible === true);
+```
+
+오답은 입력을 받는 시점에 내고 실제로 재시연이 시작되는지 본다. 시연 중 입력이 무시됐을 때와 구분한다. 재진입 때는 변수 외에 그림과 글자도 처음으로 돌아왔는지 확인한다. 이 도구는 약 25ms 간격으로 상태를 읽으므로 더 짧은 변화, 가림이나 실제 색은 별도 화면 검사로 확인한다.
+
+```js
+// games/demo/check.mjs — 예시의 id와 값은 내 작품에 맞게 바꾼다.
+export default async ({ read, key, expect, always, shot }) => {
+    const start = await read();
+    await key('ArrowLeft', true);
+    await expect('한 번 누른 채 여러 칸 이동',
+        s => s.objects.hero.x < start.objects.hero.x - 15);
+    await key('ArrowLeft', false);
+    await shot('왼쪽');
+    await expect('별 한 개를 얻어 정확히 1점',
+        s => s.num('points') === start.num('points') + 1);
+    await always('중복으로 세지 않음',
+        s => s.num('points') === start.num('points') + 1, 400);
+}
+```
+
+| 도구 | 읽거나 조작하는 내용 |
+|---|---|
+| `await observeSequence('표시 순서', select, done, 10000)` | `select`가 반환하는 글자·숫자의 변화를 기록하고 `done`이 참이면 배열로 돌려준다. 연속된 같은 값은 한 번, 사이에 `null`이 있으면 따로 센다. 결과를 별도로 검사한다. |
+| `await read()` | `engine` 실행 상태, `scene` 장면 이름, `vars[id]` 원래 값, `num(id)` 숫자 변환. 빈 값·없는 id·숫자가 아닌 값은 오류다. |
+| `s.objects[id]` | 현재 장면의 `x`, `y`, `visible`, `text`, `shape`(그림 id), `width`, `height`(배율 적용, 회전 전), `clones` 배열. 다른 장면의 오브젝트는 `?.`로 확인한다. `await list(id)`는 리스트를 JS 배열로 읽으므로 첫 칸은 `[0]`이다. |
+| `await expect('설명', s => 조건, 5000)` | 제한 시간 안에 한 번이라도 참이 되면 그때의 상태를 반환한다. 조건은 부작용 없이 동기로 참·거짓을 반환한다. |
+| `await always('설명', s => 조건, 600)` | 관찰 구간의 모든 표본에 조건이 맞아야 한다. 단위는 ms다. 두 표본 사이의 짧은 변화까지 보장하지 않는다. |
+| `await hold('Space', 150)`, `key(키, true/false)` | 실제 브라우저의 키 누르기·떼기. 엔트리 블록 안의 숫자 코드와 구별한다. |
+| `await click(0, 0, 90)` | 무대 가운데를 90ms 누른다. 드래그는 `move(x, y)` → `mouse(true)` → `move(x, y, 단계수)` → `mouse(false)`를 차례로 기다린다. |
+| `await wait(200)`, `await shot('다시시작')` | 실제 시간 대기, 그 시점의 무대 캡처. 전환은 가능하면 시간보다 상태를 기다린다. |
+| `await audio(() => click(0, 0), 300)` | 입력 중과 그 뒤 300ms의 WebAudio 최종 출력에서 `peak`와 `rms`를 읽는다. `await expect('소리', () => 결과.rms > 0.001, 0)`처럼 작품에 맞게 판단한다. 배경음이 있으면 출력만으로 특정 효과음을 구별할 수 없다. [등록·디코딩·발화·음소거 구분](15-audio-verification.md)을 참고한다. |
+
+작품별 검사에서 캡처할 때는 글과 표시 변수의 잘림·겹침도 살핀다. 앞의 불투명한 그림이 무대를 전부 덮으면 뒤에 가려진 대상의 예를 알려 준다. 이때 별도 캔버스를 써서 무대의 표시 상태를 바꾸지 않는다. 의도한 전환이나 가림이라면 다음 장면을 확인한다. 작은 그림끼리 부분적으로 겹치는 문제는 캡처를 직접 본다. 여러 그림으로 만든 물체라면 이동 전후에 각 부분의 상대 좌표를 비교한다. 몸통과 테두리처럼 한 덩어리로 움직일 부분은 그림 하나에 같이 그려도 된다.
+
+`test-results/projects/` 아래에 실행별로 파일 해시, 입력과 시각, 단언한 순간의 관측값을 `report.json`에 남긴다. `original/`과 `reopened/`의 캡처, 실패 시 `failure.png`, 저장본 `saved.ent`를 찾아본다. 오브젝트 안에 `status`라는 id가 있어도 편집기 도구 모음의 상태만 읽는다. 큰 파일은 [공용 열기·저장 함수](../tools/lib/editor-harness.mjs)를 쓴다. `Array.from(buffer)`로 파일 전체를 숫자 배열로 만들어 브라우저에 다시 보내면 메모리 사용량이 급증한다.
+
+### 어떤 조건을 더 볼까
+
+- **집계와 종료**. 한 번 성공할 때 정확히 한 번만 바뀌는지, N−1회엔 계속되고 N회째 끝나는지, 이후 입력과 시간이 지나도 값이 그대로인지 본다. 숫자뿐 아니라 화면의 안내도 함께 본다.
+- **순서·마우스·장면**. 실제 보인 순서를 기록하고 일부러 한 번 틀린다. 같은 순서가 다시 나타나는지, 정답을 끝까지 넣은 뒤 제목으로 돌아가 두 번째 판까지 가능한지 확인한다. 정답 순서만 미리 알고 누르면 시연 누락을 놓친다.
+- **복제본·애니메이션·렌더링**. 원본의 숨김과 복제본의 초기 위치를 따로 본다. 그림은 `entity.picture`의 변화를 여러 프레임에서 확인한다. 실시간 재생, 입력 지연, 프레임 속도는 실제 경과 시간으로 잰다. 게임 내부 시간을 기다린 결과와 분리한다.
+- **검사 자체의 검증**. 임시 사본에서 조건 한 개를 빼고 같은 검사가 그 이유로 실패하는지 확인한다. [엽서의 복귀 조건을 지운 대조군](../tests/author-e2e.spec.js)이 한 예다. 마지막엔 정상 파일을 다시 검사한다.
+
+[play-check](../tools/play-check.mjs)는 첫 장면의 2초 변화와 사용한 키 반응을 요약한다. 첫 키 입력에 전혀 반응이 없으면 3초 뒤에도 시도한다. 무대 일부를 벗어난 글상자, 줄바꿈 높이, 변수 표시, 가려짐과 키 무반응은 확인할 단서다. 배경·화면 전환·인트로에서는 의도한 결과일 수 있다. 잘못된 키 코드·로드 실패·페이지 오류는 실패한다. `--strict`에서는 완전히 가린 오브젝트와 첫 장면 키 전체 무반응도 실패로 처리한다. 마우스 전용 작품의 조작이나 게임의 승패 판정은 검사하지 않는다.
+
+복잡한 상태를 빠르게 만들려면 [별도 도구](../tools/lib/verify-harness.mjs)를 써도 된다. 그때는 변수 주입, 장면 선택, 이벤트 직접 호출, 게임 시계 사용 구간을 표시하고 시작부터 끝까지 실제 입력으로 통과한 범위와 나눠 적는다.
+
 ## 헤드리스 런타임 검증 — 이벤트 직접 dispatch
 
-Playwright 헤드리스에서 **클릭/키 기반 게임**을 검증하려면 실제 사용자 입력을 합성해야 한다.
+핸들러만 분리해 진단할 때 쓴다. 직접 보낸 이벤트는 브라우저가 실제 좌표를 판정하는 경로를 건너뛸 수 있다.
 
 공용 부트 헬퍼 [`tools/lib/editor-harness.mjs`](../tools/lib/editor-harness.mjs)의 `bootEditor()` +
 `loadFixture()` 를 쓰고, 아래 dispatch 패턴을 `page.evaluate` 안에서 사용.

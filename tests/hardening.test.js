@@ -25,11 +25,11 @@ test('idle/suspended editor sessions survive memory eviction and release removes
 });
 
 test('HTTP export preserves assets after 36 minutes and rejects missing session/local assets', async t => {
-    const { app, sessions, extractTarFile } = require('../server.js');
-    const server = app.listen(0, '127.0.0.1');
-    await new Promise(resolve => server.once('listening', resolve));
-    t.after(() => new Promise(resolve => server.close(resolve)));
-    const base = 'http://127.0.0.1:' + server.address().port;
+    const { sessions, extractTarFile } = require('../server.js');
+    const { localEditor } = require('../tools/lib/local-editor.js');
+    const editor = await localEditor();
+    t.after(() => editor.close());
+    const base = editor.url;
     const fd = new FormData();
     fd.append('ent', new Blob([await fs.readFile(path.join(__dirname, 'fixtures/move.ent'))]), 'move.ent');
     const load = await fetch(base + '/api/load', { method: 'POST', body: fd });
@@ -96,15 +96,34 @@ test('tar reader rejects an archive cut inside a header or padding, but not a mi
 });
 
 test('HTTP load answers 400 for a malformed archive', async t => {
-    const { app } = require('../server.js');
-    const server = app.listen(0, '127.0.0.1');
-    await new Promise(resolve => server.once('listening', resolve));
-    t.after(() => new Promise(resolve => server.close(resolve)));
+    const { localEditor } = require('../tools/lib/local-editor.js');
+    const editor = await localEditor();
+    t.after(() => editor.close());
     const fd = new FormData();
     fd.append('ent', new Blob([zlib.gzipSync(tarWithSize('-0000002000'))]), 'bad.ent');
-    const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/load', { method: 'POST', body: fd });
+    const response = await fetch(editor.url + '/api/load', { method: 'POST', body: fd });
     assert.equal(response.status, 400);
     assert.match((await response.json()).error, /invalid .ent archive/);
+});
+
+test('isolated editors avoid browser-blocked ports and retry a collision without sharing', async t => {
+    const { localEditor } = require('../tools/lib/local-editor.js');
+    const { randomInt } = require('node:crypto');
+    const first = await localEditor();
+    t.after(() => first.close());
+    const occupied = Number(new URL(first.url).port);
+    assert.ok(occupied >= 49152);
+    let attempts = 0;
+    const second = await localEditor((low, high) => {
+        assert.deepEqual([low, high], [49152, 65536]);
+        return ++attempts === 1 ? occupied : randomInt(low, high);
+    });
+    t.after(() => second.close());
+    assert.ok(attempts >= 2);
+    assert.notEqual(second.url, first.url);
+    for (const { url } of [first, second]) {
+        assert.equal((await fetch(url + '/editor.html', { method: 'HEAD' })).status, 200);
+    }
 });
 
 test('server listens on loopback only unless HOST is given', async t => {
@@ -209,6 +228,10 @@ test('runtime discovery includes nested game verifiers, excludes argument-only C
     assert.equal(found.excluded.length, 2);
     assert.equal((await runScript('tools/verify-a.mjs', { root })).code, 0);
     assert.equal((await runScript('games/demo/nested/verify-extra.mjs', { root })).code, 2);
-    await fs.writeFile(path.join(root, 'tools/verify-a.mjs'), 'setInterval(() => {}, 1000);');
-    assert.equal((await runScript('tools/verify-a.mjs', { root, timeoutMs: 200 })).code, 124);
+    // Even a broken timeout handler must not leave a permanent test process.
+    await fs.writeFile(path.join(root, 'tools/verify-a.mjs'), 'setTimeout(() => console.log("not stopped"), 12000);');
+    const stuck = await runScript('tools/verify-a.mjs', { root, timeoutMs: 200 });
+    assert.equal(stuck.code, 124);
+    assert.equal(stuck.timedOut, true);
+    assert.doesNotMatch(stuck.out, /not stopped/);
 });

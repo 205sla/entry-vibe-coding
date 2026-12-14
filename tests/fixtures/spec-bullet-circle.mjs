@@ -445,9 +445,9 @@ export default {
         { id: 'cx',            name: 'cx',         value: '0',  visible: false },
         { id: 'cy',            name: 'cy',         value: '0',  visible: false },
         { id: 'alive',         name: 'alive',      value: '1',  visible: false },
-        { id: 'survival_time', name: '생존 시간',  value: '0',  visible: true,  x: -220, y: 130 },
-        { id: 'spawn_count',   name: '동시 spawn', value: '1',  visible: true,  x: -220, y: 100 },
-        { id: 'final_score',   name: '최종 점수',  value: '0',  visible: true,  x: -220, y:  70 },
+        { id: 'survival_time', name: '생존 시간',  value: '0',  visible: true,  x: -220, y: -113 },
+        { id: 'spawn_count',   name: '동시 spawn', value: '1',  visible: true,  x: -220, y: -83 },
+        { id: 'final_score',   name: '최종 점수',  value: '0',  visible: true,  x: -220, y: -53 },
 
         // 함수 helpers (dsq 의 글로벌 임시값)
         { id: 'dx',            name: 'dx',         value: '0',  visible: false },

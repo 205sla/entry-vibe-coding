@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Generic .ent (tar.gz) generator. Input: a plain JS spec. Output: Buffer
-// compatible with MYentry-game /api/load AND playentry.org upload.
+// for the local editor. Check the target editor before claiming compatibility.
 //
 // Spec shape:
 //   {
-//     name: "Tetris",
+//     name: "작은 정원",
 //     scenes?: [{ name, id? }],                 // default: one "장면 1"
 //     variables?: [{ name, value?, variableType? /*=variable|list|timer|answer*/, visible?, array? }],
 //     lists?: [{ name, array?, visible? }],
@@ -33,6 +33,7 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { uid } from 'uid';
+import { checkExpression, checkObject } from './lib/author-checks.mjs';
 import { checkSpecReferences } from './lib/spec-references.mjs';
 
 // tar/hash/bundler helpers shared with server.js — single source in lib/.
@@ -76,8 +77,26 @@ function loadRegistry() {
 
 // -------- ID helpers ----------
 
-// Short 4-char id for scenes / objects / pictures (not file hashes).
-function shortId(n = 4) { return uid(n); }
+// Short 8-char id for scenes / objects / pictures (not file hashes).
+// Reserve explicit IDs in advance (including ones appearing later). Media
+// bytes may be shared by many costumes, but their generated IDs must not be.
+function idGenerator(spec) {
+    const reserved = new Set();
+    for (const group of ['scenes', 'objects', 'variables', 'lists', 'messages', 'functions']) {
+        for (const item of spec[group] || []) {
+            if (item.id) reserved.add(item.id);
+            for (const media of [...(item.pictures || []), ...(item.sounds || [])]) {
+                if (media.id) reserved.add(media.id);
+            }
+        }
+    }
+    return () => {
+        let id;
+        do { id = uid(8); } while (reserved.has(id));
+        reserved.add(id);
+        return id;
+    };
+}
 
 // -------- Block script normalization ----------
 
@@ -177,6 +196,7 @@ function wrapParam(v, slotShape = null) {
     if (typeof v === 'string') {
         return isFieldSlot ? v : { type: 'text', params: [v] };
     }
+    if (typeof v === 'number' && isFieldSlot) return String(v);
     if (typeof v === 'number') return { type: 'number', params: [String(v)] };
     if (typeof v === 'boolean') return { type: v ? 'True' : 'False', params: [] };
     if (typeof v === 'object' && v.type) return normalizeBlock(v);
@@ -212,7 +232,7 @@ export function validateSpec(spec) {
         /^stringParam_.+$/.test(t) ||
         /^booleanParam_.+$/.test(t);
 
-    const FIELD_SLOTS = new Set(['Dropdown', 'DropdownDynamic', 'Keyboard', 'TextInput']);
+
 
     // A block sitting directly in a thread (statement position).
     function walkStatement(block, p) {
@@ -228,6 +248,7 @@ export function validateSpec(spec) {
     function walkBlock(block, p) {
         if (!block || typeof block !== 'object' || !block.type) return;
 
+        checkExpression(block, p, issues);
         // Primitive value-wrappers: params are raw scalars, no recursion.
         if (PRIMITIVE_BLOCK_TYPES.has(block.type)) return;
 
@@ -253,7 +274,8 @@ export function validateSpec(spec) {
         if (got > r.paramCount) {
             issues.push({ severity: 'error', path: p,
                 msg: `${block.type}: too many params (got ${got}, expected ${r.paramCount})` });
-        } else if (got < r.paramCount && got > 0) {
+        } else if (got < r.paramCount && got > 0 &&
+            !r.params?.slice(got).every(slot => ['Text', 'LineBreak', 'Indicator'].includes(slot?.type))) {
             issues.push({ severity: 'warning', path: p,
                 msg: `${block.type}: paramCount under expected (got ${got}, expected ${r.paramCount}; will be padded with null)` });
         }
@@ -274,9 +296,18 @@ export function validateSpec(spec) {
                            + `Use a code ('37' ←, '38' ↑, '39' →, '40' ↓, '32' space, '65' A) or the DSL `
                            + `helpers, which convert names: isPressed('ArrowLeft'), when.keyPressed('space').` });
                 }
-                if (typeof val === 'object' && '__field' in val) continue;  // explicit OK
+                if (slot.type === 'Keyboard' && typeof key === 'object') {
+                    issues.push({ severity: 'error', path: `${p}.params[${i}]`,
+                        msg: `${block.type}: 키 필드는 값 블록을 받지 않습니다. '37' 또는 isPressed('ArrowLeft')를 쓰세요.` });
+                    continue;
+                }
+                if (typeof val === 'object' && '__field' in val) {
+                    if (slot.type === 'Block') issues.push({ severity: 'warning', path: `${p}.params[${i}]`,
+                        msg: `${block.type}: 값 자리입니다. field(...)를 빼고 숫자·글자·블록을 직접 넣어 보세요.` });
+                    continue;
+                }
 
-                if (FIELD_SLOTS.has(slot.type)) {
+                if (FIELD_SLOT_TYPES.has(slot.type)) {
                     if (typeof val === 'object' && val.type) {
                         issues.push({ severity: 'warning', path: `${p}.params[${i}]`,
                             msg: `${block.type}: field slot (${slot.type}${slot.menu ? ':' + slot.menu : ''}) got block ${val.type} — expected bare ${slot.menu ? slot.menu + ' id' : 'string'}` });
@@ -304,7 +335,13 @@ export function validateSpec(spec) {
     // Object scripts.
     (spec.objects || []).forEach((o, oi) => {
         const tag = o.id ? `${oi}=${o.id}` : `${oi}`;
+        checkObject(o, `objects[${tag}]`, issues);
         const threads = Array.isArray(o.script) ? o.script : [];
+        if (spec.scenes.length === 1 && !threads.some(th => th?.[0]?.type === 'when_run_button_click')) {
+            const start = threads.findIndex(th => th?.[0]?.type === 'when_scene_start');
+            if (start >= 0) issues.push({ severity: 'warning', path: `objects[${tag}].script[${start}][0]`,
+                msg: '첫 실행에서는 when.sceneStart()가 실행되지 않습니다. 처음부터 움직이려면 when.run()을 쓰세요. 장면 전환 전용이면 그대로 둡니다.' });
+        }
         threads.forEach((th, ti) =>
             (th || []).forEach((b, bi) =>
                 walkStatement(b, `objects[${tag}].script[${ti}][${bi}]`)));
@@ -324,15 +361,17 @@ export function validateSpec(spec) {
 
 // -------- Project assembly ----------
 
-function makeDefaultEntity(firstPicture) {
+function makeDefaultEntity(firstPicture, { stageWidth, stageHeight }) {
     const pw = firstPicture?.dimension?.width  || 100;
     const ph = firstPicture?.dimension?.height || 100;
+    // A single requested extent preserves the aspect ratio. Explicit raw
+    // entity properties and the old 120-wide default remain available.
+    const scale = stageHeight != null && stageWidth == null ? stageHeight / ph : (stageWidth ?? 120) / pw;
     return {
         x: 0, y: 0,
         // Center the registration point (Entry uses this as the sprite's anchor).
         regX: pw / 2, regY: ph / 2,
-        // Fit sprite to stage — ~120px tall feels right for default objects.
-        scaleX: pw ? 120 / pw : 1, scaleY: ph ? 120 / pw : 1,
+        scaleX: scale, scaleY: stageHeight != null ? stageHeight / ph : scale,
         rotation: 0, direction: 90,
         width: pw, height: ph,
         font: 'undefinedpx ',
@@ -366,6 +405,11 @@ function buildAssets(_spec) {
 export async function buildProject(spec) {
     const errors = validateSpec(spec).filter(issue => issue.severity === 'error');
     if (errors.length) throw new Error('Invalid spec:\n' + errors.map(issue => issue.path + ': ' + issue.msg).join('\n'));
+    return assemble(spec);
+}
+
+async function assemble(spec) {
+    const shortId = idGenerator(spec);
     const specScenes = spec.scenes || [{ name: '장면 1' }];
     const scenes = specScenes.map((s, i) => ({
         name: s.name || `장면 ${i + 1}`,
@@ -380,14 +424,17 @@ export async function buildProject(spec) {
     const variables = [];
     for (const v of (spec.variables || [])) {
         const vt = v.variableType || 'variable';
+        // Let Entry measure and place unpositioned monitors instead of
+        // stacking every score, counter, etc. on the same pixel.
+        const auto = vt === 'variable' && v.visible !== false && v.x == null && v.y == null;
         const rec = {
             name: v.name,
             id: v.id || shortId(),
             visible: v.visible !== false,
             value: v.value == null ? '0' : String(v.value),
             variableType: vt,
-            x: v.x ?? 10,
-            y: v.y ?? 10,
+            x: auto ? 0 : (v.x ?? 10),
+            y: auto ? 0 : (v.y ?? 10),
             array: v.array || [],
             object: v.object ?? null,
             isCloud: !!v.isCloud
@@ -500,12 +547,15 @@ export async function buildProject(spec) {
             id: o.id || shortId(),
             name: o.name || 'object',
             script: JSON.stringify(script),
-            selectedPictureId: pictures[0] ? pictures[0].id : undefined,
+            selectedPictureId: o.selectedPictureId ?? pictures[0]?.id,
             objectType,
             rotateMethod: o.rotateMethod || 'free',
             scene: sceneId,
             sprite: { pictures, sounds },
-            entity: Object.assign(makeDefaultEntity(pictures[0]), o.entity || {}),
+            entity: Object.assign(objectType === 'textBox'
+                ? { x: 0, y: 0, regX: 0, regY: 0, width: 220, height: 40, scaleX: 1, scaleY: 1,
+                    direction: 90, rotation: 0, visible: true, font: `${o.entity?.fontSize ?? 18}px NanumGothic`, textAlign: 0 }
+                : makeDefaultEntity(pictures.find(p => p.id === o.selectedPictureId) || pictures[0], o), o.entity || {}),
             lock: !!o.lock
         };
         // textBox carries a `text` field (per entrylabs/docs object-data typedef).
@@ -540,10 +590,8 @@ export async function buildProject(spec) {
                 type: fn.type || 'normal',
                 localVariables: fn.localVariables || [],
                 useLocalVariables: !!fn.useLocalVariables,
-                content: typeof fn.content === 'string'
-                    ? fn.content
-                    : JSON.stringify((fn.content || []).map(thread =>
-                        (thread || []).map(normalizeBlock)))
+                content: JSON.stringify((typeof fn.content === 'string' ? JSON.parse(fn.content) : fn.content || [])
+                    .map(thread => thread.map(normalizeBlock)))
             };
             return out;
         }),
@@ -592,58 +640,93 @@ function resolveSceneId(ref, scenes) {
     return scenes[0].id;
 }
 
-// Convenience: write a .ent file in one call.
-export async function writeEnt(spec, outPath) {
-    const { buffer, project } = await buildProject(spec);
+// Exclusive creation is the final guard even when two builds choose the
+// same number in parallel. No existing deliverable is ever opened for writing.
+function saveNew({ buffer, project }, outPath) {
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
-    fs.writeFileSync(outPath, buffer);
+    fs.writeFileSync(outPath, buffer, { flag: 'wx' });
     return { outPath, size: buffer.length, objectCount: project.objects.length };
 }
 
-// CLI usage:
-//   node tools/make-ent.mjs <spec.{json,mjs}> <out.ent>     build .ent
-//   node tools/make-ent.mjs --check <spec.{json,mjs}>       validate without building
-//
-// Spec source:
-//   .json → parsed as JSON literally
-//   .mjs / .js → dynamically imported; uses `default` export (or whole module)
-//                so authors can use the spec-DSL helpers (tools/lib/spec-dsl.mjs)
-if (process.argv[1] && import.meta.url === url.pathToFileURL(path.resolve(process.argv[1])).href) {
-    const args = process.argv.slice(2);
-    const checkOnly = args.includes('--check');
-    const positional = args.filter(a => !a.startsWith('--'));
-    const specPath = positional[0];
-    const outPath = positional[1];
+export async function writeEnt(spec, outPath) {
+    return saveNew(await buildProject(spec), outPath);
+}
 
-    if (!specPath || (!checkOnly && !outPath)) {
-        console.error('usage:');
-        console.error('  node tools/make-ent.mjs <spec.{json,mjs}> <out.ent>     build .ent');
-        console.error('  node tools/make-ent.mjs --check <spec.{json,mjs}>       validate only');
-        process.exit(1);
-    }
+export async function writeNextEnt(spec, directory) {
+    return saveNext(await buildProject(spec), directory);
+}
 
-    let spec;
-    if (/\.(mjs|js)$/i.test(specPath)) {
-        const abs = path.resolve(specPath);
-        const mod = await import(url.pathToFileURL(abs).href);
-        spec = mod.default || mod.spec || mod;
-    } else {
-        spec = JSON.parse(fs.readFileSync(specPath, 'utf8'));
-    }
-
-    if (checkOnly) {
-        const issues = validateSpec(spec);
-        let errors = 0, warnings = 0;
-        for (const iss of issues) {
-            const tag = iss.severity === 'error' ? '✗ ERR' : '⚠ WARN';
-            console.log(`${tag}  ${iss.path}\n      ${iss.msg}`);
-            if (iss.severity === 'error') errors++; else warnings++;
+function saveNext(built, directory) {
+    const stem = path.basename(path.resolve(directory));
+    if (!stem) throw new Error('작품 폴더가 필요합니다.');
+    fs.mkdirSync(directory, { recursive: true });
+    let number = 0;
+    for (const name of fs.readdirSync(directory)) {
+        const parts = /^(.*)_(\d+)\.ent$/i.exec(name);
+        if (parts && parts[1].toLowerCase() === stem.toLowerCase()) {
+            number = Math.max(number, Number(parts[2]));
         }
-        const status = errors > 0 ? 'FAIL' : warnings > 0 ? 'OK with warnings' : 'OK';
-        console.log(`\n[make-ent --check] ${specPath}: ${status} — ${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'}`);
-        process.exit(errors > 0 ? 1 : 0);
     }
+    while (Number.isSafeInteger(++number)) {
+        const out = path.join(directory, stem + '_' + String(number).padStart(3, '0') + '.ent');
+        try { return saveNew(built, out); }
+        catch (error) { if (error.code !== 'EEXIST') throw error; }
+    }
+    throw new Error('다음 번호가 안전한 정수 범위를 넘었습니다. 출력 파일 이름을 직접 지정하세요.');
+}
 
-    const r = await writeEnt(spec, outPath);
+export async function loadSpec(specPath) {
+    if (/\.(mjs|js)$/i.test(specPath)) {
+        const mod = await import(url.pathToFileURL(path.resolve(specPath)).href);
+        return mod.default || mod.spec || mod;
+    }
+    return JSON.parse(fs.readFileSync(specPath, 'utf8'));
+}
+
+const usage = `node tools/make-ent.mjs games/demo/spec.mjs --check     (정적 검사)
+node tools/make-ent.mjs games/demo/spec.mjs --next      (검사 후 demo_001.ent 등 다음 번호)
+node tools/make-ent.mjs <spec.mjs|json> <새 파일.ent>   (직접 지정)`;
+
+async function main(args) {
+    if (args.length === 1 && args[0] === '--help') return console.log(usage);
+    const flags = args.filter(a => a.startsWith('--'));
+    const [specPath, outPath] = args.filter(a => !a.startsWith('--'));
+    if (!specPath || args.length !== 2 || (flags.length && !['--check', '--next'].includes(flags[0]))) {
+        throw new Error(usage);
+    }
+    const spec = await loadSpec(specPath);
+    const issues = validateSpec(spec);
+    let errors = 0;
+    for (const issue of issues) {
+        const fail = issue.severity === 'error';
+        if (fail) errors++;
+        console.log(`${fail ? '✗ ERR' : '⚠ WARN'}  ${issue.path}\n      ${issue.msg}`);
+    }
+    const warnings = issues.length - errors;
+    const status = errors ? 'FAIL' : warnings ? 'OK with warnings' : 'OK';
+    console.log(`[make-ent --check] ${specPath}: ${status} — ${errors} errors, ${warnings} warnings`);
+    if (errors) {
+        console.error(`수정 후 다시 검사: node tools/make-ent.mjs "${specPath}" --check`);
+        process.exitCode = 1;
+        return;
+    }
+    if (flags.includes('--check')) return;
+    const built = await assemble(spec);
+    const r = outPath ? saveNew(built, outPath) : saveNext(built, path.dirname(specPath));
     console.log('[make-ent] wrote', r.outPath, r.size, 'bytes,', r.objectCount, 'objects');
+    console.log(`실행 확인: node tools/play-check.mjs "${r.outPath}"`);
+    const check = path.join(path.dirname(specPath), 'check.mjs');
+    console.log(`작품별 조건은 직접 작성한 검사 파일로 확인하세요. 예: node tools/check-project.mjs "${r.outPath}" "${check}" --roundtrip`);
+    if (!fs.existsSync(check)) console.log('위 검사 파일은 아직 없습니다. examples/postcard/check.mjs 또는 CLAUDE.md의 제작 사이클을 참고하세요.');
+}
+
+if (process.argv[1] && import.meta.url === url.pathToFileURL(path.resolve(process.argv[1])).href) {
+    main(process.argv.slice(2)).catch(error => {
+        console.error(error.code === 'EEXIST'
+            ? `기존 파일을 보존했습니다. ${error.path} 대신 --next를 사용하세요.`
+            : error.stack || error.message);
+        const file = process.argv.slice(2).find(arg => !arg.startsWith('--'));
+        if (file) console.error(`수정 후 다시 검사: node tools/make-ent.mjs "${file}" --check`);
+        process.exitCode = 1;
+    });
 }

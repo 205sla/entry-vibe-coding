@@ -58,6 +58,8 @@ playentry.org 에서 내보낸 실제 작품 `.ent`(저장소 밖의 로컬 파�
 
 `objects[*].scene`은 이 `id` 중 하나와 반드시 일치.
 
+이 저장소의 [생성기](../lib/project-data.js)는 파일을 완성할 때 장면 id에 `entry_vibe_coding_v1_`를 붙이고 이름 충돌을 피한다. 소스에는 같은 짧은 id로 장면과 참조를 작성한다. 실행 검사에서는 최종 id 또는 장면 이름을 확인한다. [아이디와 참조 보존 검사](../tests/project-data.test.js)
+
 > **참고**: Entry 내장 `Entry.loadProject()` (no args) starter는 scene id를
 > `"7dwq"`로 하드코딩 ([`entryjs/src/class/project.js:82`](https://github.com/entrylabs/entryjs/blob/53e121523760f15961cd14ab7cb93563a79eaab3/src/class/project.js#L82)).
 > 하지만 이 건 Entry가 내부적으로 쓰는 초기 프로젝트일 뿐 우리 `.ent`에 강제되는 값이 아니다.
@@ -78,7 +80,7 @@ playentry.org 에서 내보낸 실제 작품 `.ent`(저장소 밖의 로컬 파�
   "minValue": 0,                 // slide 전용: 최솟값
   "maxValue": 100,               // slide 전용: 최댓값
   "visible": true,
-  "x": 10, "y": 10,              // 무대 좌표 (중앙 0,0, 우/상 +)
+  "x": 10, "y": 10,              // 표시 변수는 오른쪽과 아래가 +
   "width": 100,                  // list 모니터 가로
   "height": 120,                 // list 모니터 세로
   "isCloud": false,
@@ -88,6 +90,8 @@ playentry.org 에서 내보낸 실제 작품 `.ent`(저장소 밖의 로컬 파�
   "array": []                    // list 전용: [{"data":"값"},...]
 }
 ```
+
+일반 표시 변수의 `x`와 `y`를 모두 생략하면 생성기가 엔트리의 자동 배치를 사용한다. 한 곳에 여러 개를 올려놓지 않아도 된다. 정확한 위치를 정할 때는 `displayVariable('n', '개수', { stageX: -220, stageY: 110 })`처럼 무대 좌표로 지정할 수 있다. [0 좌표와 y 방향](quick-reference.md#변수-좌표-함정)을 확인한다.
 
 | `variableType` | 전용 필드 | 설명 |
 |----------------|-----------|------|

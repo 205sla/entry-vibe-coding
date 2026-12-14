@@ -97,12 +97,11 @@ test('file API and both CLI input formats produce complete archives', async t =>
 
 test('HTTP export restores generated metadata and preserves ordinary imported projects', async t => {
     const { buildProject } = await import('../tools/make-ent.mjs');
-    const { app } = require('../server.js');
-    const server = app.listen(0, '127.0.0.1');
-    await new Promise(resolve => server.once('listening', resolve));
-    t.after(() => new Promise(resolve => server.close(resolve)));
+    const { localEditor } = require('../tools/lib/local-editor.js');
+    const editor = await localEditor();
+    t.after(() => editor.close());
     const exportProject = async project => {
-        const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/export', {
+        const response = await fetch(editor.url + '/api/export', {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(project),
         });
         assert.equal(response.status, 200);

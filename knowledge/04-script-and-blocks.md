@@ -189,7 +189,7 @@ reg['repeat_basic']
 | `when_message_cast`        | 2 | `VALUE=1` | VALUE=신호 id (messages[*].id). **필드 문자열** |
 | `mouse_clicked`            | 1 | — | 마우스 클릭 순간 |
 | `when_object_click`        | 1 | — | 이 오브젝트 클릭 시 |
-| `when_scene_start`         | 1 | — | 장면 시작 시 |
+| `when_scene_start`         | 1 | — | [장면을 전환할 때](#장면-전환) |
 
 ### 흐름
 
@@ -197,7 +197,7 @@ reg['repeat_basic']
 |------|:------:|:----------:|--------------|------|
 | `repeat_basic`      | 2 | 1 | `VALUE=0` | N번 반복 |
 | `repeat_inf`        | 2 | 1 | — | 계속 반복 |
-| `repeat_while_true` | 3 | 1 | `BOOL=0`, `OPTION=1` | 필드 `'until'`(될 때까지) / `'while'`(동안). ⚠️ DSL 주석의 `repeat.until` 은 **구현이 없다**(2026-09-29) → `{ type: 'repeat_while_true', params: [cond, 'until', null], statements: [body] }` 를 직접 쓴다 |
+| `repeat_while_true` | 3 | 1 | `BOOL=0`, `OPTION=1` | 필드 `'until'`(될 때까지) / `'while'`(동안). `repeat.until(cond, body)`는 조건이 참이 될 때까지 실행한다 |
 | `wait_second`       | 2 | 0 | `SECOND=0` | N초 대기 |
 | `wait_until_true`   | 2 | 0 | `BOOL=0` | 조건 될 때까지 |
 | `stop_repeat`       | 1 | 0 | — | 반복 끊기 |
@@ -285,9 +285,11 @@ reg['repeat_basic']
 
 | type | params | paramsKeyMap | 비고 |
 |------|:------:|--------------|------|
-| `when_scene_start`     | 1 | — | 트리거: 현재 오브젝트가 속한 장면이 시작될 때. 장면 전환 → 재진입 시에도 매번 fire |
+| `when_scene_start`     | 1 | — | 지정한 장면으로 전환하거나 다시 들어갈 때 실행 |
 | `start_scene`          | 2 | `VALUE=0` | 지정 장면으로 전환. **필드**: 대상 scene id (`{"__field": "play"}`) |
 | `start_neighbor_scene` | 2 | `OPERATOR=0` | next/previous 로 이동 |
+
+첫 장면에서 실행 버튼을 눌렀을 때는 `when.run()`을 쓴다. `when.sceneStart()`만 연결하면 처음에는 실행되지 않는다. 첫 실행과 재진입에 같은 초기화가 필요하면 [두 이벤트에서 같은 초기화 코드를 부른다](07-runtime-quirks.md#when_scene_start-는-시작-시-첫-장면에서-발화-안-함--start_scene-전환에서만). 전환 때만 할 일이라면 `when.sceneStart()` 하나로 충분하다.
 
 #### 장면 간 상태 전달 패턴
 
@@ -624,7 +626,7 @@ const archerTick = (tx, ty, dmg) => [
     ]),
 ];
 
-// manager 타겟팅 루프
+// 다른 장면에서 넘어온 뒤 시작하는 루프. 첫 실행부터 필요하면 when.run()을 사용한다.
 [
     when.sceneStart(),
     setThickness(2), setColor('#fbbf24'),
@@ -1251,6 +1253,31 @@ Array.from({ length: 19 }, (_, x) => 174 + x * 2);
 구조 검사가 통과했다는 것만으로 수식의 의도까지 확인되지는 않는다. 생성 전 블록 값의
 `NaN`·`Infinity`와 잘못 문자열화된 객체를 살피고, 실행 화면에서 좌표를 확인한다.
 
+### 두 값씩 계산하고 연결하기
+
+엔트리 실행 중 덧셈 한 블록은 두 피연산자만 받는다. 세 값 이상은 안쪽부터 계산한다.
+
+```js
+const cells = 2 + 3 + 7;                         // 제작 시 JS 숫자 12
+const total = calc(calc(2, '+', 3), '+', 7);     // 실행 중 (2 + 3) + 7
+const same = sum(2, 3, 7);                       // 같은 블록 트리
+const name = joinText('A', 'B', 'C');             // combine(combine('A', 'B'), 'C')
+const grouped = calc(calc(2, '+', 3), '*', 7);   // 35
+const other = calc(2, '+', calc(3, '*', 7));     // 23
+```
+
+`calc(2, '+', 3, '+', 7)`와 `combine('A', 'B', 'C')`는 함수 호출 단계에서 중단한다. 예전에는 뒤의 값이 사라진 뒤에야 정적 검사가 시작돼 5와 AB만 남았다. 오류의 `spec.mjs:줄:열`에서 위처럼 고치고 `node tools/make-ent.mjs games/demo/spec.mjs --check`로 재검사한다. JS의 `getVar('n') + 1`도 런타임 덧셈이 되지 않는다. `calc(getVar('n'), '+', 1)`을 쓴다.
+
+| 실행식 | 이 편집기에서 관찰한 결과 |
+|---|---|
+| `calc('02', '+', '03')` | 숫자 5 |
+| `combine('02', '03')` | 문자열 `0203` |
+| `calc('A', '+', 3)` | 문자열 `A3` |
+| `calc('A', '-', calc(0, '-', 3))` | 숫자 3. 빼기로 바꿔 쓰면 값 변환이 달라진다. |
+| `mod(-7, 4)` 또는 `calc(-7, '%', 4)` | 1. 엔트리는 `a - b * floor(a / b)`를 쓴다. JS의 `-7 % 4`는 −3이다. |
+
+`calc_basic`의 연산 필드는 `PLUS`, `MINUS`, `MULTI`, `DIVIDE`다. 나머지는 `quotient_and_mod` 블록을 쓴다. [엔진 구현](https://github.com/entrylabs/entryjs/blob/53e121523760f15961cd14ab7cb93563a79eaab3/src/playground/blocks/block_calc.js#L146-L193)과 [실행·저장 회귀 검사](../tests/author-e2e.spec.js)를 함께 참고한다. 숫자임이 보장된 데이터의 특수한 최적화는 출력과 속도를 실제 작품에서 비교하고 결정한다.
+
 ## 함수 지역 변수 (function local variables)
 
 함수 안에서만 쓰는 임시값은 **전역 변수 대신 함수 지역 변수**로 둘 수 있다. 전역
@@ -1626,7 +1653,7 @@ sendMessageWait('fade_in'), sendMessageWait('assemble'), ...says(…)
 
 ## `wait_until` 패턴 — `repeat.inf + stopRepeat`
 
-DSL 에 직접 `wait_until` 이 없지만 자주 필요 (특정 조건 만족까지 블로킹). Entry 의 `repeat_while_true` 블록을 쓰는 대신 `repeat.inf` + `stopRepeat` 으로 표현:
+조건이 참이 될 때까지 대기만 할 때는 `waitUntil(cmp(getVar('prep_done'), '==', 1))`을 쓴다. 본문이 있으면 `repeat.until(cond, body)`를 쓴다. 다음은 확인 간격을 직접 조절해야 할 때 쓰는 반복 예다.
 
 ```js
 // "prep_done == 1 까지 대기" — manager 의 spawn loop 시작 전
@@ -1680,14 +1707,8 @@ frontier-guard Phase 3 사례: `setVar dbg1` 만 → 작동 → `if(state==1)` �
 
 ### 회귀 가드 레이어 (4 단)
 
-| 레이어 | 도구 | 시간 | 잡는 것 |
-|---|---|---|---|
-| 1. 정적 | `make-ent --check` | < 1 초 | 블록·슬롯, 변수/함수/장면 등의 참조, ID 중복, 로컬 에셋 |
-| 2. 빌드 | `make-ent` (no `--check`) | 1-2 초 | 정적 검사 자동 실행, 에셋 번들링, JSON 직렬화 |
-| 3. 구조·로드 | `npm run test:smoke` + `npm run test:e2e` | 수 초~수 분 | tar/JSON 구조·참조·에셋 회귀 검사 + 실제 Entry 로드 |
-| 4. runtime | `npm run verify:runtime` (`tools/` + `games/`) | 시나리오별 상이 | 변수 변화, 메시지 발화, 클론 카운트, **시각 픽셀 검증**, **실제 click hit-test** |
+[검증 사다리](../CLAUDE.md#검증-사다리)와 [최종본에 붙이는 입력 검사](05-host-editor.md#작품별-입력-검사)를 따른다. 아래 세 방식은 확인 범위가 서로 다르다.
 
-**4 의 sub-layer**:
 - `Entry.dispatchEvent('entityClick', e)` — 핸들러 로직만 검증 (hit-test 우회). UI 회귀 가드로 부족.
 - `page.mouse.click(px, py)` + canvas 좌표 변환 — pixel hit-test 까지 검증. 투명 영역 클릭 무반응 같은 함정 잡기.
 - `findColoredPixels(page, '#fbbf24')` — 빔/효과의 시각 검증.
