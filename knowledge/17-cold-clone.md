@@ -15,12 +15,14 @@
 |---|---|
 | `npm install` 실패 | 현재 폴더의 `package.json`, Node 버전, 저장소 연결, 쓰기 권한을 확인한다. 기존 설치를 지우거나 무조건 업데이트하지 않는다. |
 | `setup` 중 다운로드·해시·부팅 파일 오류 | 실패한 URL과 오류를 확인하고 해결한 뒤 `npm run setup`을 다시 실행한다. `verify editor boot files` 통과 뒤에도 브라우저 확인이 남는다. |
-| Chromium이 실행되지 않음 | `npx playwright install chromium`을 다시 확인한다. Linux에서 라이브러리가 부족하면 권한을 확인한 후 `npx playwright install --with-deps chromium`을 쓴다. 한글이 깨지면 한글 글꼴을 확인한다. Ubuntu CI에서는 `fonts-nanum`을 설치한다. |
+| Chromium이 실행되지 않음 | `npx playwright install chromium`을 실행한 계정과 검사 계정에서 같은 브라우저 캐시를 쓰는지 확인한다. 샌드박스에서 캐시를 읽거나 브라우저를 띄울 수 없으면 해당 명령의 권한을 요청한 뒤 `npm run verify:setup`을 다시 실행한다. Linux에서 라이브러리가 부족하면 권한을 확인한 후 `npx playwright install --with-deps chromium`을 쓴다. 한글이 깨지면 한글 글꼴을 확인한다. Ubuntu CI에서는 `fonts-nanum`을 설치한다. |
 | 검사 결과 후 명령이 끝나지 않음 | 마지막으로 끝난 검사, 출력 경로와 해당 프로세스를 확인한다. 다른 작업의 서버나 Node 프로세스를 일괄 종료하지 않는다. 종료 코드를 확인한 검사만 완료로 기록한다. |
+| Ubuntu에서 Chromium이 지원되지 않는다는 오류 | 현재 저장소의 잠금 파일과 설치한 Playwright 버전을 확인한다. [공식 지원 환경](https://playwright.dev/docs/intro#system-requirements)에서 `npm install` 후 브라우저 설치를 다시 실행한다. |
 | 특정 작품만 실패 | [입력과 상태를 비교](05-host-editor.md#작품별-입력-검사)하고 해당 파일로 범위를 좁힌다. 전체 예제 재실행만으로 새 작품의 결함을 찾기 어렵다. |
 
 ## 재발 방지 검사
 
+- `npm run verify:setup`은 작품 파일과 생성 도구의 구조 검사(`smoke.test.js`, `author.test.js`), 편집기 부팅, 기존 작품의 실제 입력까지 확인한다. 임시 디렉터리에 정션을 만들거나 자식 프로세스를 강제로 멈추는 도구 자체의 회귀 검사는 전체 검사에서 실행한다. 제한된 환경에서 정션 생성이 거부되면 권한을 확인한 뒤 전체 검사를 다시 실행한다.
 - `npm run verify`는 `test:smoke`, `lint`, `verify:links`, `test:e2e`, `verify:runtime` 순으로 실행한다. 앞 단계가 실패하면 뒤 단계는 실행되지 않는다. [스크립트 목록](../package.json)과 [공개 CI](../.github/workflows/cold-clone.yml)를 기준으로 한다.
 - CI는 형제 저장소 없는 Windows·Ubuntu에서 Node 22, `npm ci`, 설치와 재실행, 브라우저 설치, 예제 정적 검사, `verify:setup`과 전체 검사를 실행한다. 원래 추적 파일이 바뀌거나 게임·예제 폴더에 새 결과가 생기면 실패한다. [실행 이력](https://github.com/205sla/entry-vibe-coding/actions/workflows/cold-clone.yml)에서 해당 커밋의 두 OS 결과를 확인한다.
 - [런타임 러너](../tools/run-all-verify.mjs)는 `node tools/run-all-verify.mjs --list`로 대상을 보여 준다. `--filter bounce-ball`처럼 경로 일부로 좁힐 수 있다. 기본 제한은 스크립트당 600초다. 별도 앱 또는 원본 자료가 필요한 검사는 제외 사유를 표시한다. 새로 쓴 `check.mjs`는 이 목록에 들어가지 않으므로 최종 작품에 직접 실행한다.

@@ -73,7 +73,12 @@ for (const [align, value] of [['center', 0], ['left', 1], ['right', 2]]) {
         const wrap = '고정 폭의 한글 문장을 끝까지 표시합니다';
         const spec = {
             name: '글자 위치',
-            variables: [displayVariable('good', '점수'), displayVariable('edge', '오른쪽 밖', { stageX: 210 })],
+            variables: [
+                displayVariable('good', '점수'), { id: 'second', name: '횟수', visible: true },
+                displayVariable('edge', '오른쪽 밖', { stageX: 210 }),
+                displayVariable('top', '겹침 위', { stageX: 100, stageY: -86 }),
+                displayVariable('bottom', '겹침 아래', { stageX: 100, stageY: -86 }),
+            ],
             objects: [
                 textBox('short', '별', { ...options, y: 87 }),
                 textBox('long', '반가운 별', { ...options, y: 32 }),
@@ -106,7 +111,14 @@ for (const [align, value] of [['center', 0], ['left', 1], ['right', 2]]) {
             expect(hints).toContain('글상자 clipped');
             expect(hints).toContain('글상자 outside');
             expect(hints).toContain('변수 오른쪽 밖');
-            expect(hints).not.toMatch(/글상자 (short|long|wrapped)|변수 점수/);
+            expect(hints).toMatch(/겹침 .+겹칩니다/);
+            expect(hints).not.toMatch(/글상자 (short|long|wrapped)|점수|횟수/);
+            const labels = await page.evaluate(() => Entry.variableContainer.variables_
+                .filter(v => v.id_ === 'good' || v.id_ === 'second')
+                .map(v => [v.view_.x, v.view_.y, v.view_.visible]));
+            expect(labels).toHaveLength(2);
+            expect(labels.every(([x, y, visible]) => visible && x < 0 && y < 0)).toBe(true);
+            expect(labels[0]).not.toEqual(labels[1]);
         });
     });
 }

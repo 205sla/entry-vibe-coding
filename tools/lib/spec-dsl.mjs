@@ -577,8 +577,10 @@ export function textBox(id, text, options = {}) {
 }
 
 // A variable label uses a downward y axis and starts at its left edge.
-export function displayVariable(id, name, { stageX = -220, stageY = 110, value = 0 } = {}) {
-    return { id, name, visible: true, x: stageX, y: -stageY, value: literal(value, 'displayVariable') };
+export function displayVariable(id, name, { stageX, stageY, value = 0 } = {}) {
+    const item = { id, name, visible: true, value: literal(value, 'displayVariable') };
+    if (stageX === undefined && stageY === undefined) return item;
+    return { ...item, x: stageX ?? -220, y: -(stageY ?? 110) };
 }
 
 // textBox helpers — only run on objectType:'textBox' (engine isNotFor:['sprite']).

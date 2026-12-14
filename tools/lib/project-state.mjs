@@ -50,11 +50,17 @@ export function layoutHints(page) {
                 hints.push(`글상자 ${o.name}: 일부가 무대 밖입니다. 중심 (${Math.round(e.getX())}, ${Math.round(e.getY())}), 폭 ${w}, 높이 ${h}. 화면에서 잘림을 확인하세요.`);
             }
         }
+        const monitors = [];
         for (const v of Entry.variableContainer.variables_) {
             if (v.type !== 'variable' || !v.view_?.visible) continue;
             // Canvas Variable._adjustSingleViewBox draws from (x, y-14) down 24.
             const { x, y } = v.view_;
             const width = Math.ceil(v._nameWidth + v._valueWidth + 35);
+            const overlap = monitors.find(m => Math.abs(m.y - y) < 23 && m.x + m.width > x + 1 && x + width > m.x + 1);
+            if (overlap) {
+                hints.push(`변수 ${v.name_}와 ${overlap.name}의 표시 영역이 겹칩니다. x, y를 모두 생략해 자동 배치하거나 위치를 조정하세요.`);
+            }
+            monitors.push({ name: v.name_, x, y, width });
             if (x < -240 || x + width > 240 || y - 14 < -135 || y + 10 > 135) {
                 hints.push(`변수 ${v.name_}: 표시 영역이 무대를 벗어납니다. x ${x}, y ${y}, 폭 약 ${width}. 변수는 y가 아래로 증가합니다.`);
             }

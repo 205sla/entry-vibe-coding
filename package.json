@@ -4,7 +4,9 @@
   "private": true,
   "license": "MIT",
   "description": "Offline-first Entry editor for authoring .ent game projects, based on entryjs dist.",
-  "engines": { "node": ">=20.9.0" },
+  "engines": {
+    "node": ">=20.9.0"
+  },
   "scripts": {
     "setup": "node scripts/setup.mjs",
     "start": "node server.js",
@@ -12,7 +14,7 @@
     "build:assets": "node tools/build-game-assets.mjs",
     "test:smoke": "node tools/test-smoke.mjs",
     "test:e2e": "playwright test",
-    "verify:setup": "npm run test:smoke && playwright test -g \"loads with no page errors\" && node tools/check-project.mjs tests/fixtures/bounce-ball.ent tests/fixtures/bounce-ball.check.mjs",
+    "verify:setup": "node --test tests/smoke.test.js tests/author.test.js && playwright test -g \"loads with no page errors\" && node tools/check-project.mjs tests/fixtures/bounce-ball.ent tests/fixtures/bounce-ball.check.mjs",
     "verify:runtime": "node tools/run-all-verify.mjs",
     "verify:links": "node tools/check-knowledge-links.mjs",
     "verify": "npm run test:smoke && npm run lint && npm run verify:links && npm run test:e2e && npm run verify:runtime",
@@ -28,7 +30,7 @@
     "uid": "^2.0.2"
   },
   "devDependencies": {
-    "@playwright/test": "^1.49.0",
+    "@playwright/test": "^1.66.0",
     "eslint": "^9.39.4",
     "globals": "^17.5.0"
   }

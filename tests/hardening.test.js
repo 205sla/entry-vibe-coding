@@ -209,6 +209,10 @@ test('runtime discovery includes nested game verifiers, excludes argument-only C
     assert.equal(found.excluded.length, 2);
     assert.equal((await runScript('tools/verify-a.mjs', { root })).code, 0);
     assert.equal((await runScript('games/demo/nested/verify-extra.mjs', { root })).code, 2);
-    await fs.writeFile(path.join(root, 'tools/verify-a.mjs'), 'setInterval(() => {}, 1000);');
-    assert.equal((await runScript('tools/verify-a.mjs', { root, timeoutMs: 200 })).code, 124);
+    // Even a broken timeout handler must not leave a permanent test process.
+    await fs.writeFile(path.join(root, 'tools/verify-a.mjs'), 'setTimeout(() => console.log("not stopped"), 12000);');
+    const stuck = await runScript('tools/verify-a.mjs', { root, timeoutMs: 200 });
+    assert.equal(stuck.code, 124);
+    assert.equal(stuck.timedOut, true);
+    assert.doesNotMatch(stuck.out, /not stopped/);
 });

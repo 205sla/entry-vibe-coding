@@ -42,10 +42,11 @@ export async function stopChild(proc) {
         if (proc.exitCode !== null) return;
     }
     if (process.platform === 'win32') {
-        await new Promise(resolve => execFile('taskkill', ['/PID', String(proc.pid), '/T', '/F'], { windowsHide: true }, error => {
-            if (error) proc.kill('SIGKILL');
-            resolve();
-        }));
+        // Some restricted shells launch taskkill but never let it finish.
+        // Try the tree first, then use our own child's process handle.
+        await new Promise(resolve => execFile('taskkill', ['/PID', String(proc.pid), '/T', '/F'],
+            { windowsHide: true, timeout: 3000 }, resolve));
+        if (proc.exitCode === null && proc.signalCode === null) proc.kill('SIGKILL');
     } else proc.kill('SIGKILL');
 }
 

@@ -417,14 +417,17 @@ async function assemble(spec) {
     const variables = [];
     for (const v of (spec.variables || [])) {
         const vt = v.variableType || 'variable';
+        // Let Entry measure and place unpositioned monitors instead of
+        // stacking every score, counter, etc. on the same pixel.
+        const auto = vt === 'variable' && v.visible !== false && v.x == null && v.y == null;
         const rec = {
             name: v.name,
             id: v.id || shortId(),
             visible: v.visible !== false,
             value: v.value == null ? '0' : String(v.value),
             variableType: vt,
-            x: v.x ?? 10,
-            y: v.y ?? 10,
+            x: auto ? 0 : (v.x ?? 10),
+            y: auto ? 0 : (v.y ?? 10),
             array: v.array || [],
             object: v.object ?? null,
             isCloud: !!v.isCloud

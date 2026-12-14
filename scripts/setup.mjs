@@ -425,7 +425,8 @@ async function main() {
     log('\n' + okMark('setup complete.'));
     log('    npm start                → editor at http://localhost:3000');
     log('    npx playwright install chromium   (once, for headless verify)');
-    log('    npm run verify           → smoke + links + e2e + runtime\n');
+    log('    npm run verify:setup     → smoke + editor boot + sample input');
+    log('    npm run verify           → full suite for shared changes (smoke, lint, links, e2e, runtime)\n');
 }
 
 main().catch(() => {
