@@ -6,7 +6,9 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {_electron} from '@playwright/test';
+// Entry Desktop 2.1.35 embeds an older Electron. Keep its driver separate
+// from the browser used for web authoring. See knowledge/15-audio-verification.md.
+import {_electron} from 'playwright-entry-desktop';
 import {exerciseAudioFixture,assertAudioFixture} from './lib/audio-harness.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const exe=process.argv.find(a=>a.startsWith('--entry-exe='))?.slice(12)||process.env.ENTRY_EXE;

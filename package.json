@@ -32,6 +32,7 @@
   "devDependencies": {
     "@playwright/test": "^1.66.0",
     "eslint": "^9.39.4",
-    "globals": "^17.5.0"
+    "globals": "^17.5.0",
+    "playwright-entry-desktop": "npm:playwright-core@1.63.0"
   }
 }

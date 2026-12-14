@@ -110,6 +110,8 @@ node games/audio-check/generate-audio.mjs
 node tools/make-ent.mjs games/audio-check/spec.mjs games/audio-check/audio-check_004.ent
 ```
 
+오프라인 앱의 Electron은 로컬 웹 검사에 설치한 Chromium과 버전이 다르다. 데스크톱 2.1.35에서 Playwright 1.66은 앱 경로를 읽지 못했고 1.65는 화면 요소를 확인할 때 오류가 났다. [공식 앱 검사 도구](../tools/verify-audio-offline.mjs)는 이 앱에서 확인한 `playwright-core` 1.63.0을 `playwright-entry-desktop`이라는 이름으로 가져온다. 별도 브라우저를 내려받을 필요는 없다. 버전을 바꿀 때는 설치된 앱으로 이 검사까지 다시 실행한다.
+
 공식 오프라인 검사 도구는 빈 임시 프로필로 앱을 시작하고 `userData`와 `appData`의 격리를
 검증한 뒤 앱의 `loadProject` IPC로 가져온다. 기존 사용자 작업이나 복구 파일이 있는 프로필을
 사용하지 않는다. 테스트용 파일만 읽으며 원본 SHA-256이 같은지도 기록한다.
